@@ -432,6 +432,7 @@ function home() {
   }
   h += `<button class="ghost" data-a="blank" style="width:100%">리스트에 없는 건 직접 만들기</button>`;
   if (mine.length) h += `<label class="sm">저장된 작업</label><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(j.drop?who(j.label):j.order||'직접 만든 건')}</b><span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div>`;
+  h += diag();
   if (book) h += `<div class="card"><span style="font-size:13px;color:#667">${esc(bookName)}</span>${fileButton('새 리스트 첨부')}</div>`;
   h += `<div class="card"><b>오더정보 (본사)</b><span class="sm2">${summary.length ? '✓ ' + summary.length + '건 불러옴 · PO 자동 입력' : '첨부하면 PO 번호와 컬렉션이 자동으로 들어갑니다'}</span>
     <label class="ghost" style="display:flex;align-items:center;justify-content:center;margin-top:8px">오더정보 파일 첨부<input id="sumfile" type="file" multiple hidden></label></div>`;
@@ -585,7 +586,13 @@ async function takeFile(buf, name) {
   await useBook(b, name); await store('put', {buf, name});
   return '주간 프리컷 리스트';
 }
-let lastError = '';
+let lastError = '', lastPick = '';
+const VER = '1203-4';
+// 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
+const diag = () => `<div class="card" style="font-size:12px;color:#667;line-height:1.6">
+  <b>첨부가 안 될 때</b> 아래 칸을 직접 눌러 파일을 골라 보세요.<br>
+  <input type="file" id="file2" multiple style="display:block;width:100%;margin:8px 0;padding:10px;border:2px dashed #e8590c;border-radius:10px">
+  ${lastPick ? '선택한 파일: ' + esc(lastPick) + '<br>' : ''}버전 ${VER} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g)||['기타']).join(' '))}${/; wv\)/.test(navigator.userAgent) ? ' · 앱 속 브라우저' : ''}</div>`;
 async function takeFiles(files) {
   const got = [], bad = [];
   for (const f of files) { try { got.push(await takeFile(await f.arrayBuffer(), f.name)); } catch (e) { bad.push(e.message); } }
@@ -781,7 +788,12 @@ document.addEventListener('click', async e => {
 });
 document.addEventListener('change', async e => {
   const t = e.target;
-  if ((t.id==='sumfile' || t.id==='file') && t.files.length) { await takeFiles([...t.files]); return; }
+  if ((t.id==='sumfile' || t.id==='file' || t.id==='file2') && t.type==='file') {
+    const files = [...t.files];
+    lastPick = files.length ? files.map(f => `${f.name || '(이름 없음)'} ${Math.round(f.size/1024)}KB`).join(', ') : '없음 (선택이 전달되지 않음)';
+    toast('선택됨: ' + lastPick);
+    if (files.length) await takeFiles(files); else render();
+    return; }
   if (t.id==='week') { week = t.value; groups = await book.groups(week); return home(); }
   if (!job) return;
   if (t.dataset.f) { const it = job.items[tab], k = t.dataset.f, v = t.value.replace(/\D/g,''); it[k] = v === '' ? '' : +v;
