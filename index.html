@@ -125,6 +125,43 @@ body.preview #sheets{display:block;background:#777;padding:70px 0 20px;min-heigh
 <script>
 // 주간 프리컷 리스트(.xlsx) 읽기 - forms.html / app.html 공용. 외부 라이브러리 없음.
 (function (g) {
+  // 순수 자바스크립트 deflate 해제
+  function inflate(src) {
+    let pos = 0, bit = 0, cnt = 0, out = new Uint8Array(src.length * 4 + 1024), n = 0;
+    const bits = need => { while (cnt < need) { if (pos >= src.length) throw new Error('파일이 잘렸습니다'); bit |= src[pos++] << cnt; cnt += 8; }
+      const v = bit & ((1 << need) - 1); bit >>>= need; cnt -= need; return v; };
+    const put = b => { if (n === out.length) { const g = new Uint8Array(out.length * 2); g.set(out); out = g; } out[n++] = b; };
+    const table = lens => { const count = new Array(16).fill(0), offs = new Array(16).fill(0), sym = [];
+      lens.forEach(l => count[l]++); count[0] = 0; for (let i = 1; i < 16; i++) offs[i] = offs[i-1] + count[i-1];
+      lens.forEach((l, i) => { if (l) sym[offs[l]++] = i; }); return {count, sym}; };
+    const decode = t => { let code = 0, first = 0, index = 0;
+      for (let len = 1; len < 16; len++) { code |= bits(1); const c = t.count[len]; if (code - first < c) return t.sym[index + code - first];
+        index += c; first = (first + c) << 1; code <<= 1; } throw new Error('압축을 풀 수 없습니다'); };
+    const LB = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258];
+    const LE = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+    const DB = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577];
+    const DE = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+    let last = 0;
+    while (!last) {
+      last = bits(1); const type = bits(2);
+      if (type === 0) { bit = 0; cnt = 0; const len = src[pos] | src[pos+1] << 8; pos += 4; for (let i = 0; i < len; i++) put(src[pos++]); continue; }
+      let lit, dist;
+      if (type === 1) { lit = table(Array.from({length:288}, (_, i) => i < 144 ? 8 : i < 256 ? 9 : i < 280 ? 7 : 8)); dist = table(new Array(30).fill(5)); }
+      else {
+        const nl = bits(5) + 257, nd = bits(5) + 1, nc = bits(4) + 4, order = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15], cl = new Array(19).fill(0);
+        for (let i = 0; i < nc; i++) cl[order[i]] = bits(3);
+        const ct = table(cl), lens = [];
+        while (lens.length < nl + nd) { const s = decode(ct);
+          if (s < 16) lens.push(s); else { const v = s === 16 ? lens[lens.length-1] : 0; let r = s === 16 ? 3 + bits(2) : s === 17 ? 3 + bits(3) : 11 + bits(7); while (r--) lens.push(v); } }
+        lit = table(lens.slice(0, nl)); dist = table(lens.slice(nl));
+      }
+      for (;;) { const s = decode(lit);
+        if (s < 256) put(s); else if (s === 256) break;
+        else { let len = LB[s-257] + bits(LE[s-257]); const d = decode(dist), back = DB[d] + bits(DE[d]); while (len--) put(out[n - back]); } }
+    }
+    return out.subarray(0, n);
+  }
+
   async function unzip(buf) {
     const dv = new DataView(buf), u8 = new Uint8Array(buf), td = new TextDecoder();
     let e = buf.byteLength - 22;
@@ -145,8 +182,10 @@ body.preview #sheets{display:block;background:#777;padding:70px 0 20px;min-heigh
       const start = f.lo + 30 + dv.getUint16(f.lo + 26, true) + dv.getUint16(f.lo + 28, true);
       const raw = u8.subarray(start, start + f.size);
       if (f.method === 0) return td.decode(raw);
-      const s = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-      return await new Response(s).text();
+      try {
+        const s = new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        return await new Response(s).text();
+      } catch (_) { return td.decode(inflate(raw)); }
     };
   }
   const xml = s => new DOMParser().parseFromString(s, 'application/xml');
@@ -366,12 +405,14 @@ function problems(list) {
 
 // ---------- 화면 ----------
 const header = (title, back) => `<header>${back?`<button data-a="home" aria-label="뒤로">←</button>`:''}<h1>${title}</h1><button data-a="reload" aria-label="새 리스트 불러오기">⟳</button></header>`;
-const fileButton = text => `<label class="primary" style="display:flex;align-items:center;justify-content:center;margin-top:8px">${text}<input id="file" type="file" accept=".xlsx" multiple hidden></label>`;
+const fileButton = text => `<label class="primary" style="display:flex;align-items:center;justify-content:center;margin-top:8px">${text}<input id="file" type="file" multiple hidden></label>`;
 const banner = () => job.changes?.length ? `<div class="card warn"><b>주간 리스트가 바뀌었습니다</b><br>${job.changes.map(esc).join('<br>')}<div class="chips"><button data-a="seen">확인했습니다</button></div></div>` : '';
 
 function home() {
   job = null; document.body.classList.remove('preview');
   let h = header('프리컷 패킹리스트', false) + `<div class="tabs">${Object.entries(BUYERS).map(([k,v])=>`<button data-a="buyer" data-b="${k}" class="${k===buyer?'on':''}">${v}</button>`).join('')}</div><div class="pad">`;
+  if (/KAKAOTALK/i.test(navigator.userAgent)) h += `<div class="warn"><b>카카오톡 안에서 열려 있어 파일 첨부가 안 될 수 있습니다.</b><div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>`;
+  if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
   if (!canSave) h += '<div class="warn">이 방식으로 열면 작업이 저장되지 않습니다. 창을 닫기 전에 PDF 를 저장하세요.</div>';
   const mine = Object.values(jobs).filter(j => j.buyer === buyer);
   if (!book) h += `<div class="card"><b>주간 프리컷 리스트를 첨부하세요</b><label class="sm">카카오톡에서 받은 '주간 프리컷 리스트'와 '오더정보' (두 개를 한 번에 골라도 됩니다).<br>설치한 앱은 카카오톡 파일에서 [공유] → '패킹리스트' 를 눌러도 됩니다.</label>${fileButton('파일 첨부')}</div>`;
@@ -393,7 +434,7 @@ function home() {
   if (mine.length) h += `<label class="sm">저장된 작업</label><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(j.drop?who(j.label):j.order||'직접 만든 건')}</b><span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div>`;
   if (book) h += `<div class="card"><span style="font-size:13px;color:#667">${esc(bookName)}</span>${fileButton('새 리스트 첨부')}</div>`;
   h += `<div class="card"><b>오더정보 (본사)</b><span class="sm2">${summary.length ? '✓ ' + summary.length + '건 불러옴 · PO 자동 입력' : '첨부하면 PO 번호와 컬렉션이 자동으로 들어갑니다'}</span>
-    <label class="ghost" style="display:flex;align-items:center;justify-content:center;margin-top:8px">오더정보 파일 첨부<input id="sumfile" type="file" accept=".xlsx" multiple hidden></label></div>`;
+    <label class="ghost" style="display:flex;align-items:center;justify-content:center;margin-top:8px">오더정보 파일 첨부<input id="sumfile" type="file" multiple hidden></label></div>`;
   $('#app').innerHTML = h + '</div>';
 }
 
@@ -533,7 +574,7 @@ async function sendResult() {
 async function takeFile(buf, name) {
   let rows;
   try { const b = await Weekly.open(buf); rows = await b.rows(b.sheets[0]); }
-  catch (_) { throw new Error(`${name}: 엑셀(.xlsx) 파일이 아닙니다`); }
+  catch (e) { throw new Error(`${name}: 열 수 없습니다 (${e.message})`); }
   if ((rows[0] || [])[1] === '오더번호') {
     summary = await readSummary(buf); await store('put', {buf}, 'summary');
     if (job) { fillInfo(job); save(); }
@@ -544,11 +585,13 @@ async function takeFile(buf, name) {
   await useBook(b, name); await store('put', {buf, name});
   return '주간 프리컷 리스트';
 }
+let lastError = '';
 async function takeFiles(files) {
   const got = [], bad = [];
   for (const f of files) { try { got.push(await takeFile(await f.arrayBuffer(), f.name)); } catch (e) { bad.push(e.message); } }
+  lastError = bad.length ? bad.join(' / ') + ' · ' + [...files].map(f => `${f.name} ${Math.round(f.size/1024)}KB`).join(', ') : '';
   render();
-  toast(got.length ? `${got.join(', ')} 불러왔습니다` : bad[0] || '파일이 없습니다');
+  toast(got.length ? `${got.join(', ')} 불러왔습니다` : '파일을 읽지 못했습니다');
 }
 // 카카오톡 [공유] 로 보낸 파일은 서비스워커가 임시함에 넣어 둔다
 async function takeShared() {
@@ -677,6 +720,8 @@ function preview() {
   document.body.classList.add('preview'); scrollTo(0,0); fit();
 }
 addEventListener('resize', fit);
+addEventListener('error', e => toast('오류: ' + e.message));
+addEventListener('unhandledrejection', e => toast('오류: ' + (e.reason?.message || e.reason)));
 
 // ---------- 입력 ----------
 const ask = (q, v='') => { const r = prompt(q, v); return r === null ? null : r.trim(); };
@@ -684,6 +729,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, i = +b.dataset.i;
   if (a==='home') return home();
+  if (a==='chrome') { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); return; }
   if (a==='buyer') { buyer = b.dataset.b; await pickWeek(); return home(); }
   if (a==='reload') return reload();
   if (a==='open') { job = fillInfo(openJob(groups[+b.dataset.g], b.dataset.o)); tab = box = 0; save(); scrollTo(0,0); return render(); }
