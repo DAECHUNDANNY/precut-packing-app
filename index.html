@@ -86,6 +86,16 @@ label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .keys button:active{background:#cdd3df}
 .add{width:100%;height:52px;margin-top:6px;border:0;border-radius:12px;background:#e8590c;color:#fff;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 .add:disabled{background:#c4c9d3}
+.files{padding:6px 12px}
+.frow{display:flex;align-items:center;gap:10px;padding:8px 0}
+.frow+.frow{border-top:1px solid #eef0f4}
+.frow i{font-style:normal;width:28px;height:28px;border-radius:50%;background:#14213d;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;flex:none}
+.frow.ok i{background:#12a150}
+.frow div{flex:1;min-width:0}.frow b{display:block;font-size:15px}.frow span{display:block;font-size:12px;color:#667;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.frow label{flex:none;min-width:72px;height:44px;border-radius:10px;background:#e8590c;color:#fff;font-weight:800;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.frow.ok label{background:#fff;color:#14213d;border:2px solid #cdd3df}
+.files p{font-size:12px;color:#667;border-top:1px solid #eef0f4;padding:6px 0}
+summary{font-size:12px;color:#667}
 #toast{position:fixed;left:50%;top:14px;bottom:auto;transform:translateX(-50%);background:#14213d;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;display:none;z-index:9;max-width:90%}
 /* 출력 용지: 손글씨 확인표를 그대로, 정돈해서 */
 #sheets{display:none}
@@ -408,6 +418,15 @@ const header = (title, back) => `<header>${back?`<button data-a="home" aria-labe
 const fileButton = text => `<label class="primary" style="display:flex;align-items:center;justify-content:center;margin-top:8px">${text}<input id="file" type="file" multiple hidden></label>`;
 const banner = () => job.changes?.length ? `<div class="card warn"><b>주간 리스트가 바뀌었습니다</b><br>${job.changes.map(esc).join('<br>')}<div class="chips"><button data-a="seen">확인했습니다</button></div></div>` : '';
 
+// 첫 화면 맨 위: 파일 두 개의 상태와 첨부 버튼
+function filesCard() {
+  const row = (id, title, ok, text) => `<div class="frow ${ok ? 'ok' : ''}"><i>${ok ? '✓' : id === 'file' ? '1' : '2'}</i><div><b>${title}</b><span>${text}</span></div>
+    <label>${ok ? '바꾸기' : '첨부'}<input id="${id}" type="file" multiple hidden></label></div>`;
+  return `<div class="card files">
+    ${row('file', '주간 프리컷 리스트', !!book, book ? esc(bookName || '불러옴') : '카카오톡에서 받은 엑셀')}
+    ${row('sumfile', '오더정보 (본사)', summary.length > 0, summary.length ? summary.length + '건 · PO 자동 입력' : 'PO·컬렉션 자동 입력')}
+    ${book && summary.length ? '' : '<p>두 파일을 한 번에 골라도 앱이 알아서 구분합니다.</p>'}</div>`;
+}
 function home() {
   job = null; document.body.classList.remove('preview');
   let h = header('프리컷 패킹리스트', false) + `<div class="tabs">${Object.entries(BUYERS).map(([k,v])=>`<button data-a="buyer" data-b="${k}" class="${k===buyer?'on':''}">${v}</button>`).join('')}</div><div class="pad">`;
@@ -415,7 +434,8 @@ function home() {
   if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
   if (!canSave) h += '<div class="warn">이 방식으로 열면 작업이 저장되지 않습니다. 창을 닫기 전에 PDF 를 저장하세요.</div>';
   const mine = Object.values(jobs).filter(j => j.buyer === buyer);
-  if (!book) h += `<div class="card"><b>주간 프리컷 리스트를 첨부하세요</b><label class="sm">카카오톡에서 받은 '주간 프리컷 리스트'와 '오더정보' (두 개를 한 번에 골라도 됩니다).<br>설치한 앱은 카카오톡 파일에서 [공유] → '패킹리스트' 를 눌러도 됩니다.</label>${fileButton('파일 첨부')}</div>`;
+  h += filesCard();
+  if (!book) h += '';
   else {
     h += `<label class="sm">출고 주차</label><select class="big" id="week">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
     let n = 0;
@@ -432,10 +452,7 @@ function home() {
   }
   h += `<button class="ghost" data-a="blank" style="width:100%">리스트에 없는 건 직접 만들기</button>`;
   if (mine.length) h += `<label class="sm">저장된 작업</label><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(j.drop?who(j.label):j.order||'직접 만든 건')}</b><span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div>`;
-  h += diag();
-  if (book) h += `<div class="card"><span style="font-size:13px;color:#667">${esc(bookName)}</span>${fileButton('새 리스트 첨부')}</div>`;
-  h += `<div class="card"><b>오더정보 (본사)</b><span class="sm2">${summary.length ? '✓ ' + summary.length + '건 불러옴 · PO 자동 입력' : '첨부하면 PO 번호와 컬렉션이 자동으로 들어갑니다'}</span>
-    <label class="ghost" style="display:flex;align-items:center;justify-content:center;margin-top:8px">오더정보 파일 첨부<input id="sumfile" type="file" multiple hidden></label></div>`;
+  h += `<details class="card" ${lastError ? 'open' : ''}><summary>첨부가 안 될 때 · 버전 ${VER}</summary>${diag()}</details>`;
   $('#app').innerHTML = h + '</div>';
 }
 
@@ -587,10 +604,10 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1203-4';
+const VER = '1203-5';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
-const diag = () => `<div class="card" style="font-size:12px;color:#667;line-height:1.6">
-  <b>첨부가 안 될 때</b> 아래 칸을 직접 눌러 파일을 골라 보세요.<br>
+const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
+  아래 칸을 직접 눌러 파일을 골라 보세요.<br>
   <input type="file" id="file2" multiple style="display:block;width:100%;margin:8px 0;padding:10px;border:2px dashed #e8590c;border-radius:10px">
   ${lastPick ? '선택한 파일: ' + esc(lastPick) + '<br>' : ''}버전 ${VER} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g)||['기타']).join(' '))}${/; wv\)/.test(navigator.userAgent) ? ' · 앱 속 브라우저' : ''}</div>`;
 async function takeFiles(files) {
