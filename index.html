@@ -743,10 +743,10 @@ document.addEventListener('click', e => {
 
 // ---------- 결과 보내기 (엑셀에서 열리는 CSV) ----------
 function resultCsv() {
-  const head = ['바이어','오더번호','PO NO','품목','구분','첫 카턴','끝 카턴','박스당 EA','박스 수','합계 EA','MIX','작업일'];
+  const head = ['바이어','오더번호','PO NO','품목','구분','첫 카턴','끝 카턴','박스당 EA','박스 수','합계 EA','MIX','작업일','컬렉션','도착지'];
   const {list} = entries(), rows = [head];
   job.items.forEach((it, i) => list[i].forEach(x => { const n = x.e - x.s + 1;
-    rows.push([BUYERS[job.buyer], job.order || it.order, job.po, it.kind, job.mode === 'pack' ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date]); }));
+    rows.push([BUYERS[job.buyer], job.order || it.order, job.po, it.kind, job.mode === 'pack' ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, job.name, job.drop ? (who(job.label) || job.dest) : job.dest]); }));
   return rows.length > 1 ? '﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
 // ---------- PDF 파일 만들기 (화면의 A4 양식을 그림으로 찍어 PDF 에 담는다) ----------
@@ -845,7 +845,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1203-9';
+const VER = '1203-10';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
