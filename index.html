@@ -22,6 +22,15 @@ button{cursor:pointer}
 select.big,input.big{width:100%;height:52px;border:2px solid #cdd3df;border-radius:12px;padding:0 12px;background:#fff;font-size:18px}
 label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .tabs{display:flex;gap:8px;overflow-x:auto;padding:12px 12px 0}
+.ords{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 0}
+.ords button{flex:1 0 auto;min-width:104px;text-align:left;border:2px solid #cdd3df;background:#fff;border-radius:12px;padding:6px 10px;line-height:1.35}
+.ords b{display:block;font-size:15px}.ords span,.ords small{display:block;font-size:12px;color:#667;max-width:150px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ords button.on{border-color:#14213d;background:#14213d;color:#fff}.ords button.on span,.ords button.on small{color:#c7d0e3}
+.ords button.done b::after{content:' ✓';color:#12a150}
+.oset{border-bottom:1px solid #eef0f4;padding-bottom:10px;margin-bottom:6px}
+.list button.picked{outline:3px solid #e8590c;background:#fff0e6}
+.list button.combo{border:2px solid #14213d}
+.pickbar{position:sticky;bottom:0;background:#eef0f4;padding:10px 0;display:flex;gap:8px}.pickbar button{flex:1}
 .tabs button{flex:none;border:2px solid #cdd3df;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700}
 .tabs button.on{background:#14213d;border-color:#14213d;color:#fff}
 .tabs button.done::after{content:' ✓';color:#12a150}
@@ -483,14 +492,21 @@ function makeItem(b, order, kind, qty) {
 }
 
 // ---------- 작업 만들기 / 새 리스트 반영 ----------
-const jobKey = (g, order) => `${g.buyer}|${g.label}|${g.drop ? '' : order}`;
+const jobKey = (g, order) => `${g.buyer}|${g.label}|${g.drop ? '' : [].concat(order).join('+')}`;
+const COMBO = ['andover', 'riley'];                       // 합본을 지원하는 바이어
+const ordersOf = g => [...new Set(g.rows.map(r => r.order))];
+const jobName = j => j.drop ? who(j.label) : j.orders ? j.orders.join(' · ') : j.order || '직접 만든 건';
+// 합본은 구좌마다 PO·컬렉션이 따로
+const infoOf = o => job.orders ? (job.info[o] ||= {po:'', name:''}) : job;
 function build(g, order) {
-  const rows = g.rows.filter(r => g.drop || r.order === order);
+  const multi = Array.isArray(order);
+  const rows = g.rows.filter(r => g.drop || (multi ? order.includes(r.order) : r.order === order));
   const b = g.buyer;
   const items = rows.map(r => makeItem(b, r.order, r.kind, r.qty));
-  if (!g.drop) items.sort((x,y) => x.rank - y.rank);
+  if (!g.drop) items.sort((x,y) => (multi ? order.indexOf(x.order) - order.indexOf(y.order) : 0) || x.rank - y.rank);
   return {key:jobKey(g,order), id:`${week}|${jobKey(g,order)}`, week, buyer:b, drop:g.drop, label:g.label, dest:g.dest,
-    order:g.drop?'':order, name:b==='andover' ? items[0]?.code||'' : b==='trendfulla' ? '' : '', po:'', date:md(),
+    order:g.drop||multi?'':order, name:b==='andover' && !multi ? items[0]?.code||'' : '', po:'', date:md(),
+    ...(multi ? {orders:order, info:Object.fromEntries(order.map(o => [o, {po:'', name:b==='andover' ? items.find(i=>i.order===o)?.code||'' : ''}]))} : {}),
     mode:g.drop?'pack':'count', start0:b==='riley'?1001:5001, step:'hundred', boxes:[b==='riley'?1001:5001], items, changes:[]};
 }
 const planEA = it => it.plan * it.bpu;
@@ -508,6 +524,7 @@ function merge(old, now) {   // 새 리스트의 계획수량만 덮어쓰고 �
     o.gone = false;
   });
   old.items.filter(o => !seen.has(id(o)) && !o.gone && !o.added).forEach(o => { o.gone = true; changes.push(`리스트에서 빠짐 ${o.kind}`); });
+  if (old.orders) old.items.sort((x, y) => old.orders.indexOf(x.order) - old.orders.indexOf(y.order));
   old.week = now.week; if (changes.length) old.changes = changes;
   return old;
 }
@@ -575,7 +592,16 @@ function filesCard() {
     ${row('sumfile', '오더정보 (본사)', summary.length > 0, summary.length ? summary.length + '건 · PO 자동 입력' : 'PO·컬렉션 자동 입력')}
     ${book && summary.length ? '' : '<p>두 파일을 한 번에 골라도 앱이 알아서 구분합니다.</p>'}</div>`;
 }
-let homeY = 0;
+let homeY = 0, picking = null;                              // null=보통, 배열=골라 묶는 중
+// 고른 건들을 한 컨테이너로
+function combine(keys) {
+  const picked = keys.map(k => { const [gi, o] = k.split('|'); return {g:groups[+gi], o}; });
+  const g = {...picked[0].g, rows:picked.flatMap(({g, o}) => g.rows.filter(r => r.order === o))};
+  return {g, orders:ordersOf(g), dests:[...new Set(picked.map(x => x.g.dest))]};
+}
+function startJob(g, order) {
+  picking = null; homeY = scrollY; job = fillInfo(openJob(g, order)); tab = box = 0; setupOpen = false; shown = ''; save(); pushView('job'); scrollTo(0,0); render();
+}
 function home() {
   const back = !!job;
   job = null; document.body.classList.remove('preview');
@@ -589,33 +615,47 @@ function home() {
   else {
     h += `<label class="sm">출고 주차</label><select class="big" id="week">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
     let n = 0;
+    const combos = COMBO.includes(buyer);
+    if (combos && !picking) groups.forEach((g,gi) => {
+      if (g.buyer !== buyer || g.drop || ordersOf(g).length < 2) return;
+      const orders = ordersOf(g);
+      h += `<button class="combo" data-a="combo" data-g="${gi}"><span class="badge">컨테이너 합본</span>
+        <b>${orders.length}구좌 함께 작업</b><span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}</span></button>`;
+    });
     groups.forEach((g,gi) => {
       if (g.buyer !== buyer) return;
       const orders = [...new Set(g.rows.map(r=>r.order))];
       (g.drop ? [orders.join(', ')] : orders).forEach(o => {
         n++;
-        h += `<button data-a="open" data-g="${gi}" data-o="${esc(o)}"><span class="badge ${g.drop?'drop':''}">${g.drop?'드롭십':'본선적'}</span>
+        const key = `${gi}|${o}`;
+        h += `<button data-a="${picking && !g.drop ? 'pick' : 'open'}" data-g="${gi}" data-o="${esc(o)}" data-k="${esc(key)}" class="${picking?.includes(key) ? 'picked' : ''}" ${picking && g.drop ? 'disabled style="opacity:.4"' : ''}><span class="badge ${g.drop?'drop':''}">${g.drop?'드롭십':'본선적'}</span>
           <b>${esc(g.drop ? who(g.label) || g.dest : o)}</b><span>${esc(g.drop ? o : info(buyer, g.rows.find(r=>r.order===o).kind).code || who(g.label))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,o))?' · 작업 기록 있음':''}</span></button>`;
       });
     });
     h += n ? '</div>' : `</div><div class="card">이 주차에는 ${BUYERS[buyer]} 건이 없습니다. 다른 주차를 고르세요.</div>`;
+    if (combos && n > 1) h += picking
+      ? `<div class="pickbar"><button class="ghost" data-a="pickoff">취소</button><button class="primary" data-a="pickgo" ${picking.length > 1 ? '' : 'disabled'}>${picking.length}건 묶어서 시작</button></div>`
+      : `<button class="ghost" data-a="pickon" style="width:100%;margin-bottom:8px">＋ 여러 건 골라 한 컨테이너로 묶기</button>`;
   }
   h += `<button class="ghost" data-a="blank" style="width:100%">리스트에 없는 건 직접 만들기</button>`;
-  if (mine.length) h += `<label class="sm">저장된 작업</label><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(j.drop?who(j.label):j.order||'직접 만든 건')}</b><span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div>`;
+  if (mine.length) h += `<label class="sm">저장된 작업</label><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(jobName(j))}</b><span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div>`;
   h += `<details class="card" ${lastError ? 'open' : ''}><summary>첨부가 안 될 때 · 버전 ${VER}</summary>${diag()}</details>`;
   $('#app').innerHTML = h + '</div>';
   if (back) scrollTo(0, homeY);
 }
 
-const common = () => `<div class="card"><div class="nums">
-  <div><label class="sm">오더번호</label><input data-j="order" value="${esc(job.order)}" placeholder="${job.drop?'품목별 표시':''}"></div>
-  <div><label class="sm">${job.buyer==='andover'?'컬렉션':'디자인명'}</label><input data-j="name" value="${esc(job.name)}"></div>
-  <div><label class="sm">PO #</label><input data-j="po" value="${esc(job.po)}"></div>
+const nameLabel = () => job.buyer==='andover'?'컬렉션':'디자인명';
+const common = () => `<div class="card">${job.orders ? job.orders.map(o => `<div class="oset"><b>${esc(o)}</b><div class="nums">
+  <div><label class="sm">${nameLabel()}</label><input data-o="${esc(o)}" data-oi="name" value="${esc(infoOf(o).name)}"></div>
+  <div><label class="sm">PO #</label><input data-o="${esc(o)}" data-oi="po" value="${esc(infoOf(o).po)}"></div></div></div>`).join('') : ''}<div class="nums">
+  ${job.orders ? '' : `<div><label class="sm">오더번호</label><input data-j="order" value="${esc(job.order)}" placeholder="${job.drop?'품목별 표시':''}"></div>
+  <div><label class="sm">${nameLabel()}</label><input data-j="name" value="${esc(job.name)}"></div>
+  <div><label class="sm">PO #</label><input data-j="po" value="${esc(job.po)}"></div>`}
   <div><label class="sm">작업일</label><input data-j="date" value="${esc(job.date)}"></div>
   <div><label class="sm">시작 카턴번호</label><input data-j="start0" inputmode="numeric" value="${job.start0}"></div>
   <div><label class="sm">품목 번호 방식</label><select data-j="step" class="big" style="height:44px;font-size:15px"><option value="hundred" ${job.step==='hundred'?'selected':''}>100단위</option><option value="seq" ${job.step==='seq'?'selected':''}>이어서</option></select></div></div>
   <div class="chips"><button data-a="additem">＋ 품목 추가</button><button data-a="mode">${job.mode==='pack'?'수량 입력 방식으로':'박스에 담기 방식으로'}</button><button data-a="del">작업 삭제</button><button data-a="json">10번용 JSON 복사</button></div></div>`;
-const title = () => esc(`${job.drop ? who(job.label)+' 드롭십' : job.order || BUYERS[job.buyer]} ${job.drop?'':job.name}`);
+const title = () => esc(job.orders ? `합본 ${job.orders.length}구좌 · ${BUYERS[job.buyer]}` : `${job.drop ? who(job.label)+' 드롭십' : job.order || BUYERS[job.buyer]} ${job.drop?'':job.name}`);
 const bottom = (left, cts, extra, ready) => `<div class="bottom"><div class="in"><div class="total">${left}<b>${cts} C/T</b></div>${extra}<button class="primary" data-a="pdf" ${ready?'':'disabled'}>미리보기 →</button></div></div>`;
 
 // ---------- 빠른 입력: 숫자판 + 카턴 번호 자동 ----------
@@ -637,7 +677,7 @@ const total = it => rowsOf(it).reduce((s, r) => s + ((+r.e || +r.s) - (+r.s) + 1
 // 합포 상대: 낱박스들 (최근 것부터)
 function joinTargets() {
   const seen = new Map();
-  job.items.forEach((it, i) => rowsOf(it).forEach(r => { const s = +r.s, e = +(r.e || r.s); if (s === e && i !== tab && !seen.has(s)) seen.set(s, it.name); }));
+  job.items.forEach((it, i) => rowsOf(it).forEach(r => { const s = +r.s, e = +(r.e || r.s); if (s === e && i !== tab && !seen.has(s)) seen.set(s, job.orders && it.order !== job.items[tab].order ? `${it.name} · ${it.order}` : it.name); }));
   return [...seen].sort((a, b) => b[0] - a[0]).slice(0, 4);
 }
 function resetPad() {
@@ -661,8 +701,10 @@ function viewCount() {
   if (pad.key !== job.id + '|' + tab + '|' + it.kind) resetPad();
   const done = job.items.filter(x => rowsOf(x).length).length, plan = planEA(it), sum = total(it), left = plan - sum;
   h += `<div class="status"><span><b>${use.size}</b> C/T · ${done}/${job.items.length} 품목</span><button class="go" data-q="pdf">미리보기 →</button></div>`;
-  h += `<div class="tabs">${job.items.map((x, i) => `<button data-q="tab" data-i="${i}" class="${i === tab ? 'on' : ''} ${rowsOf(x).length ? 'done' : ''}">${esc(x.name)}${x.color && job.buyer === 'riley' ? '<br><small>' + esc(x.color) + '</small>' : ''}</button>`).join('')}</div>`;
-  h += `<div class="pad qlist">${banner()}<div class="card sum"><div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
+  if (job.orders) h += `<div class="ords">${job.orders.map(o => { const own = job.items.filter(x => x.order === o), n = own.filter(x => rowsOf(x).length).length;
+    return `<button data-q="order" data-o="${esc(o)}" class="${o === it.order ? 'on' : ''} ${own.length && n === own.length ? 'done' : ''}"><b>${esc(o)}</b><span>${esc(infoOf(o).name) || '–'}</span><small>${n}/${own.length} 품목</small></button>`; }).join('')}</div>`;
+  h += `<div class="tabs">${job.items.map((x, i) => job.orders && x.order !== it.order ? '' : `<button data-q="tab" data-i="${i}" class="${i === tab ? 'on' : ''} ${rowsOf(x).length ? 'done' : ''}">${esc(x.name)}${x.color && job.buyer === 'riley' ? '<br><small>' + esc(x.color) + '</small>' : ''}</button>`).join('')}</div>`;
+  h += `<div class="pad qlist">${banner()}<div class="card sum">${job.orders ? `<div class="got">${esc(it.order)} · ${esc(infoOf(it.order).name)}${infoOf(it.order).po ? ' · PO ' + esc(infoOf(it.order).po) : ''}</div>` : ''}<div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
       <span class="plan">계획 ${plan.toLocaleString()} EA<br><b class="${left < 0 ? 'over' : ''}">${left > 0 ? '남은 ' + left.toLocaleString() : left < 0 ? '+' + (-left).toLocaleString() + ' 초과' : '계획 완료'}</b></span></div>
       <div class="bar"><i style="width:${plan ? Math.min(100, sum / plan * 100) : 0}%"></i></div><div class="got">입력 <b>${sum.toLocaleString()}</b> EA</div>`;
   h += rowsOf(it).map((r, k) => { const n = (+r.e || +r.s) - +r.s + 1;
@@ -707,7 +749,8 @@ document.addEventListener('click', e => {
   const b = e.target.closest('[data-q]'); if (!b || !job) return;
   const a = b.dataset.q, i = +b.dataset.i, it = job.items[tab];
   if (a === 'tab') tab = i;
-  if (a === 'next') tab = (tab + 1) % job.items.length;
+  if (a === 'order') tab = Math.max(0, job.items.findIndex(x => x.order === b.dataset.o));
+  if (a === 'next') { tab = (tab + 1) % job.items.length; if (job.orders && job.items[tab].order !== it.order) toast(`다음 구좌 ${job.items[tab].order}`); }
   if (a === 'more') { const s = $('#setup'); s.hidden = !s.hidden; setupOpen = !s.hidden; if (setupOpen) s.scrollIntoView({behavior:'smooth'}); return; }
   if (a === 'mode') { pad.mode = b.dataset.m; pad.start = ''; pad.n = ''; pad.to = 0;
     pad.ea = pad.mode === 'run' ? String(it.full || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea'; }
@@ -745,8 +788,8 @@ document.addEventListener('click', e => {
 function resultCsv() {
   const head = ['바이어','오더번호','PO NO','품목','구분','첫 카턴','끝 카턴','박스당 EA','박스 수','합계 EA','MIX','작업일','컬렉션','도착지'];
   const {list} = entries(), rows = [head];
-  job.items.forEach((it, i) => list[i].forEach(x => { const n = x.e - x.s + 1;
-    rows.push([BUYERS[job.buyer], job.order || it.order, job.po, it.kind, job.mode === 'pack' ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, job.name, job.drop ? (who(job.label) || job.dest) : job.dest]); }));
+  job.items.forEach((it, i) => list[i].forEach(x => { const n = x.e - x.s + 1, inf = infoOf(it.order);
+    rows.push([BUYERS[job.buyer], job.order || it.order, inf.po, it.kind, job.mode === 'pack' ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, inf.name, job.drop ? (who(job.label) || job.dest) : job.dest]); }));
   return rows.length > 1 ? '﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
 // ---------- PDF 파일 만들기 (화면의 A4 양식을 그림으로 찍어 PDF 에 담는다) ----------
@@ -799,7 +842,7 @@ function buildPdf(images) {
 // ---------- 결과 내보내기: 미리보기 -> PDF 저장 -> 카톡 ----------
 let ready = [], making = 0;                     // 미리보기를 여는 순간 파일을 만들어 둔다
 async function exportFiles() {
-  const base = `프리컷패킹리스트_${(job.order || who(job.label) || '결과').replace(/[\/:*?"<>|, ]+/g, '_')}_${String(job.date).split('/').map(x => x.padStart(2, '0')).join('')}`;
+  const base = `프리컷패킹리스트_${(job.orders ? `${job.orders[0]}외${job.orders.length-1}` : job.order || who(job.label) || '결과').replace(/[\/:*?"<>|, ]+/g, '_')}_${String(job.date).split('/').map(x => x.padStart(2, '0')).join('')}`;
   const files = [new File([buildPdf(await pageImages())], base + '.pdf', {type:'application/pdf'})];
   const csv = resultCsv(); if (csv) files.push(new File([csv], base + '.csv', {type:'text/csv'}));
   return files;
@@ -816,12 +859,32 @@ const step = n => { const s = $('#steps'); if (s) s.innerHTML = ['① 미리보�
 const download = files => files.forEach((f, i) => setTimeout(() => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
 }, i * 700));
+// 휴대폰·브라우저마다 공유할 수 있는 파일이 달라서 되는 조합을 차례로 찾는다
+function shareSets() {
+  const [pdf, csv] = ready, sets = [ready];
+  if (csv) sets.push([pdf, new File([csv], csv.name, {type:'text/comma-separated-values'})], [pdf]);
+  return sets;
+}
+const inApp = () => /KAKAOTALK|; wv\)|NAVER|Line\//i.test(navigator.userAgent);
 async function shareFiles() {
-  if (navigator.canShare?.({files:ready})) {
-    try { await navigator.share({files:ready, title:ready[0].name}); step(3); return; }
-    catch (e) { if (e.name === 'AbortError') return; }
+  let why = navigator.share ? '이 브라우저는 파일 공유를 받지 않습니다' : '이 브라우저에는 공유 기능이 없습니다';
+  const files = shareSets().find(f => navigator.canShare?.({files:f}));
+  if (files) {
+    try {
+      await navigator.share({files}); step(3);
+      if (files.length < ready.length) { download([ready[1]]); shareHelp('PDF 만 보냈습니다. CSV 는 다운로드 폴더에 저장했으니 카톡 [+] → 파일에서 한 번 더 보내 주세요.'); }
+      return;
+    } catch (e) { if (e.name === 'AbortError') return; why = `${e.name}: ${e.message}`; }
   }
-  download(ready); toast('바로 보낼 수 없어 두 파일을 저장했습니다. 카톡에서 첨부해 주세요.');
+  download(ready);
+  shareHelp(`바로 보내지 못해 두 파일을 다운로드 폴더에 저장했습니다.<br>카톡 대화방 [+] → 파일에서 보내 주세요.<br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
+}
+// 안내는 사라지지 않게 (현장에서 캡처해 보낼 수 있도록)
+function shareHelp(html) {
+  $('#sharehelp')?.remove();
+  const box = document.createElement('div'); box.id = 'sharehelp'; box.className = 'warn';
+  box.innerHTML = `<b>카톡 보내기 안내</b><br>${html}${inApp() ? '<div class="chips"><button data-a="chrome">크롬으로 열기 (바로 보내기 가능)</button></div>' : ''}`;
+  $('#steps').after(box); scrollTo(0, 0);
 }
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-x]')?.dataset.x; if (!a || !ready.length) return;
@@ -845,7 +908,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1203-10';
+const VER = '1203-11';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -879,13 +942,17 @@ async function readSummary(buf) {
 }
 function fillInfo(j) {
   if (!summary.length) return j;
-  const t = j.items.flatMap(i => String(i.order).toUpperCase().match(/DC[A-Z]*-\d+/g) || []);
-  const mine = summary.filter(s => s.buyer === (j.buyer === 'riley' ? 'RILEY' : 'ANDOVER') && t.includes(s.order));
-  const hit = mine.filter(s => s.to === String(j.dest || '').toUpperCase().replace(/\s+/g, ''));
   const uniq = a => [...new Set(a.filter(Boolean))].join(', ');
-  if (!j.po) j.po = uniq(hit.map(s => s.po));
-  const group = uniq((hit.length ? hit : mine).map(s => s.group));
-  if (group && (!j.name || j.buyer === 'andover')) j.name = j.buyer === 'riley' ? group.replace(/-\d{6}/g, '') : group;
+  const fill = (target, text) => {
+    const t = String(text).toUpperCase().match(/DC[A-Z]*-\d+/g) || [];
+    const mine = summary.filter(s => s.buyer === (j.buyer === 'riley' ? 'RILEY' : 'ANDOVER') && t.includes(s.order));
+    const hit = mine.filter(s => s.to === String(j.dest || '').toUpperCase().replace(/\s+/g, ''));
+    if (!target.po) target.po = uniq(hit.map(s => s.po));
+    const group = uniq((hit.length ? hit : mine).map(s => s.group));
+    if (group && (!target.name || j.buyer === 'andover')) target.name = j.buyer === 'riley' ? group.replace(/-\d{6}/g, '') : group;
+  };
+  if (j.orders) j.orders.forEach(o => fill(j.info[o] ||= {po:'', name:''}, o));
+  else fill(j, j.items.map(i => i.order).join(' '));
   return j;
 }
 
@@ -987,6 +1054,26 @@ const FORM_FILL = `
 .drop td.hit{font-size:14pt}
 @media print{.wrap{width:auto!important;height:auto!important;margin:0;overflow:visible;break-after:page}.wrap:last-child{break-after:auto}.page{transform:none!important}}`;
 function formHtml() {
+  if (!job.orders || job.mode === 'pack') return formOne(entries());
+  const full = job, all = entries(), out = document.createElement('div');
+  full.orders.forEach((o, k) => {
+    const idx = full.items.map((x, i) => x.order === o ? i : -1).filter(i => i >= 0);
+    if (!idx.length) return;
+    const list = idx.map(i => all.list[i]), use = new Set(list.flat().flatMap(e => Array.from({length:Math.max(0, e.e - e.s + 1)}, (_, c) => e.s + c)));
+    try {                                  // 한 구좌짜리 작업처럼 그린다
+      job = {...full, orders:null, order:o, items:idx.map(i => full.items[i]), po:full.info[o]?.po || '', name:full.info[o]?.name || ''};
+      const box = formOne({list, use});
+      box.querySelectorAll('.page h1 small').forEach(el => el.textContent += ` · 합본 ${k + 1}/${full.orders.length} 구좌`);
+      out.append(...box.children);
+    } finally { job = full; }
+  });
+  const pages = [...out.querySelectorAll('.page')];
+  pages.forEach((page, i) => { const ct = page.querySelector('.ct'), total = ct.querySelector('b');
+    ct.firstChild.textContent = `${i ? '' : '컨테이너 '}총 카턴 (${i + 1}/${pages.length}장)`;
+    total.textContent = i || !all.use.size ? 'C/T' : all.use.size + ' C/T'; });
+  return out;
+}
+function formOne(given) {
   const buyer = job.buyer, g = {buyer, label:job.label || '', dest:job.dest || '', drop:job.drop};
   const rows = job.items.map(it => ({order:job.order || it.order, kind:it.kind, qty:job.mode === 'pack' ? it.units : it.plan, spec:''}));
   const box = document.createElement('div');
@@ -1008,7 +1095,7 @@ function formHtml() {
     formHead(box, used.length);
     return box;
   }
-  const {list, use} = entries();
+  const {list, use} = given;
   const plan = job.items.map((it, i) => {                     // 품목별로 연속 / 낱박스 / 합포 나누기
     const es = list[i], run = es.filter(e => e.e > e.s), joined = new Set((it.rows || []).filter(r => r.j).map(r => +r.s));
     const mixed = es.filter(e => e.e === e.s && joined.has(e.s)), single = es.filter(e => e.e === e.s && !joined.has(e.s));
@@ -1072,7 +1159,7 @@ function preview() {
   const old = job.buyer === 'trendfulla';       // 트렌드풀라는 기존 확인표 배치
   const pages = old ? (job.mode==='pack' ? sheetPack() : sheetCount()) : [];
   $('#sheets').innerHTML = `<div id="pbar"><button class="back" data-a="closep" aria-label="수정으로 돌아가기">← 수정</button><button class="go" data-x="save" disabled>PDF 만드는 중…</button><button class="kakao" data-x="share" disabled>카톡으로 보내기</button></div>
-    <div id="steps"><b>① 미리보기 확인</b> → ② PDF 저장 → ③ 카톡으로 보내기</div>` + (old ? pages.map(p=>`<div class="wrap">${p}</div>`).join('') : '<div id="formhost"></div>');
+    <div id="steps"><b>① 미리보기 확인</b> → ② PDF 저장 → ③ 카톡으로 보내기</div>${inApp() ? '<div class="warn">카톡 안에서 연 화면은 바로 보내기가 안 됩니다.<div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>' : ''}` + (old ? pages.map(p=>`<div class="wrap">${p}</div>`).join('') : '<div id="formhost"></div>');
   if (!old) showForm();
   $('#toast').style.display='none'; pushView('preview'); document.body.classList.add('preview'); scrollTo(0,0); fit();
   prepareFiles();
@@ -1094,9 +1181,17 @@ document.addEventListener('click', async e => {
   const a = b.dataset.a, i = +b.dataset.i;
   if (a==='home') return history.state?.view === 'job' ? history.back() : home();
   if (a==='chrome') { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); return; }
-  if (a==='buyer') { buyer = b.dataset.b; await pickWeek(); return home(); }
+  if (a==='buyer') { picking = null; buyer = b.dataset.b; await pickWeek(); return home(); }
   if (a==='reload') return reload();
-  if (a==='open') { homeY = scrollY; job = fillInfo(openJob(groups[+b.dataset.g], b.dataset.o)); tab = box = 0; setupOpen = false; shown = ''; save(); pushView('job'); scrollTo(0,0); return render(); }
+  if (a==='open') return startJob(groups[+b.dataset.g], b.dataset.o);
+  if (a==='combo') { const g = groups[+b.dataset.g]; return startJob(g, ordersOf(g)); }
+  if (a==='pickon') { picking = []; return home(); }
+  if (a==='pickoff') { picking = null; return home(); }
+  if (a==='pick') { const k = b.dataset.k, i = picking.indexOf(k), y = scrollY; i < 0 ? picking.push(k) : picking.splice(i, 1); home(); return scrollTo(0, y); }
+  if (a==='pickgo') { const c = combine(picking);
+    if (c.orders.length < 2) return toast('같은 구좌만 골랐습니다');
+    if (c.dests.length > 1 && !confirm(`도착지가 다릅니다 (${c.dests.join(', ')}).\n그래도 묶을까요?`)) return;
+    return startJob(c.g, c.orders); }
   if (a==='resume') { job = jobs[b.dataset.id]; tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); return render(); }
   if (a==='blank') { const drop = confirm('드롭십(박스에 담기)인가요?\n[확인] 드롭십  [취소] 본선적');
     job = {key:'blank|'+Date.now(), id:'blank|'+Date.now(), week:md(), buyer, drop, label:drop?(ask('거래처 이름')||''):'', dest:'', order:'', name:'', po:'', date:md(),
@@ -1123,7 +1218,9 @@ document.addEventListener('click', async e => {
   if (a==='delitem' && confirm(`${it.name} 품목을 이 작업에서 뺄까요?`)) { job.items.splice(tab,1); tab = Math.max(0,tab-1); }
   if (a==='additem') { const kind = ask(job.buyer==='trendfulla'?'컬러코드 (예: 1-00-000)':'카테고리 (예: '+(job.buyer==='riley'?'RP-00000-40':'FQ-NAME-36')+')'); if (!kind) return;
     const q = +ask('계획 수량 (모르면 0)', '0') || 0;
-    job.items.push({...makeItem(job.buyer, job.order, kind.toUpperCase(), q), added:true}); tab = job.items.length-1; }
+    const o = job.orders ? job.items[tab]?.order || job.orders[0] : job.order;
+    const at = job.orders ? job.items.map(x => x.order).lastIndexOf(o) + 1 || job.items.length : job.items.length;
+    job.items.splice(at, 0, {...makeItem(job.buyer, o, kind.toUpperCase(), q), added:true}); tab = at; }
   if (a==='mode') job.mode = job.mode==='pack' ? 'count' : 'pack';
   if (a==='del') { if (!confirm('이 작업을 삭제할까요?')) return; delete jobs[job.id]; ls.set(KEY, jobs); return home(); }
   if (a==='seen') job.changes = [];
@@ -1158,12 +1255,13 @@ document.addEventListener('change', async e => {
     if (k==='full') { memory[job.buyer+'|'+(it.size||'')+'|'+it.name] = it.full; ls.set(KEY+'-full', memory); }
     it.join = 0; }
   else if (t.dataset.r !== undefined) job.items[tab].rows[+t.dataset.r][t.dataset.k] = t.value.replace(/\D/g,'');
+  else if (t.dataset.oi) infoOf(t.dataset.o)[t.dataset.oi] = t.value.trim();
   else if (t.dataset.j) { const k = t.dataset.j; job[k] = k==='start0' ? (+t.value || job.start0) : t.value.trim();
     if (k==='start0' && !job.items.some(x=>x.packs.length)) job.boxes = [job.start0]; }
   else return;
   save();
   // 다음 칸으로 옮겨 가는 중이면 다시 그린 뒤에도 그 칸에 머문다
-  setTimeout(() => { const f = document.activeElement, sel = f?.dataset && ['f','r','j'].map(k => f.dataset[k]!==undefined ? `[data-${k}="${f.dataset[k]}"]${k==='r'?`[data-k="${f.dataset.k}"]`:''}` : '').join('');
+  setTimeout(() => { const f = document.activeElement, sel = f?.dataset && ['f','r','j','oi'].map(k => f.dataset[k]!==undefined ? `[data-${k}="${f.dataset[k]}"]${k==='r'?`[data-k="${f.dataset.k}"]`:k==='oi'?`[data-o="${f.dataset.o}"]`:''}` : '').join('');
     render(); if (sel) $(sel)?.focus(); }, 0);
 });
 document.addEventListener('keydown', e => { if (e.key==='Enter' && e.target.tagName==='INPUT') e.target.blur(); });
