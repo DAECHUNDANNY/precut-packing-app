@@ -96,6 +96,12 @@ label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .frow.ok label{background:#fff;color:#14213d;border:2px solid #cdd3df}
 .files p{font-size:12px;color:#667;border-top:1px solid #eef0f4;padding:6px 0}
 summary{font-size:12px;color:#667}
+#pbar button{flex:1;white-space:nowrap}#pbar button.back{flex:0 0 auto}
+#pbar button.kakao{background:#fee500;color:#191600}#pbar button:disabled{background:#8a93a8;color:#fff}
+#steps{position:fixed;top:62px;left:0;right:0;z-index:5;background:#fff;text-align:center;font-size:13px;color:#667;padding:6px}#steps b{color:#14213d}
+body.preview #sheets{padding-top:100px!important}
+.status button.go{background:#e8590c;border-color:#e8590c;color:#fff}
+@media print{#steps{display:none}body.preview #sheets{padding-top:0!important}}
 #toast{position:fixed;left:50%;top:14px;bottom:auto;transform:translateX(-50%);background:#14213d;color:#fff;border-radius:10px;padding:10px 16px;font-size:14px;display:none;z-index:9;max-width:90%}
 /* 출력 용지: 손글씨 확인표를 그대로, 정돈해서 */
 #sheets{display:none}
@@ -608,9 +614,9 @@ const common = () => `<div class="card"><div class="nums">
   <div><label class="sm">작업일</label><input data-j="date" value="${esc(job.date)}"></div>
   <div><label class="sm">시작 카턴번호</label><input data-j="start0" inputmode="numeric" value="${job.start0}"></div>
   <div><label class="sm">품목 번호 방식</label><select data-j="step" class="big" style="height:44px;font-size:15px"><option value="hundred" ${job.step==='hundred'?'selected':''}>100단위</option><option value="seq" ${job.step==='seq'?'selected':''}>이어서</option></select></div></div>
-  <div class="chips"><button data-a="additem">＋ 품목 추가</button><button data-a="mode">${job.mode==='pack'?'수량 입력 방식으로':'박스에 담기 방식으로'}</button><button data-a="del">작업 삭제</button></div></div>`;
+  <div class="chips"><button data-a="additem">＋ 품목 추가</button><button data-a="mode">${job.mode==='pack'?'수량 입력 방식으로':'박스에 담기 방식으로'}</button><button data-a="del">작업 삭제</button><button data-a="json">10번용 JSON 복사</button></div></div>`;
 const title = () => esc(`${job.drop ? who(job.label)+' 드롭십' : job.order || BUYERS[job.buyer]} ${job.drop?'':job.name}`);
-const bottom = (left, cts, extra, ready) => `<div class="bottom"><div class="in"><div class="total">${left}<b>${cts} C/T</b></div>${extra}<button class="primary" data-a="pdf" ${ready?'':'disabled'}>PDF</button></div></div>`;
+const bottom = (left, cts, extra, ready) => `<div class="bottom"><div class="in"><div class="total">${left}<b>${cts} C/T</b></div>${extra}<button class="primary" data-a="pdf" ${ready?'':'disabled'}>미리보기 →</button></div></div>`;
 
 // ---------- 빠른 입력: 숫자판 + 카턴 번호 자동 ----------
 let pad = {mode:'run', field:'n', ea:'', n:'', start:'', to:0, key:''};
@@ -654,7 +660,7 @@ function viewCount() {
   if (!it) { $('#app').innerHTML = h + `<div class="pad">${banner()}${common()}</div>`; return; }
   if (pad.key !== job.id + '|' + tab + '|' + it.kind) resetPad();
   const done = job.items.filter(x => rowsOf(x).length).length, plan = planEA(it), sum = total(it), left = plan - sum;
-  h += `<div class="status"><span><b>${use.size}</b> C/T · ${done}/${job.items.length} 품목</span><button data-q="send">결과 보내기</button><button data-q="pdf">PDF</button></div>`;
+  h += `<div class="status"><span><b>${use.size}</b> C/T · ${done}/${job.items.length} 품목</span><button class="go" data-q="pdf">미리보기 →</button></div>`;
   h += `<div class="tabs">${job.items.map((x, i) => `<button data-q="tab" data-i="${i}" class="${i === tab ? 'on' : ''} ${rowsOf(x).length ? 'done' : ''}">${esc(x.name)}${x.color && job.buyer === 'riley' ? '<br><small>' + esc(x.color) + '</small>' : ''}</button>`).join('')}</div>`;
   h += `<div class="pad qlist">${banner()}<div class="card sum"><div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
       <span class="plan">계획 ${plan.toLocaleString()} EA<br><b class="${left < 0 ? 'over' : ''}">${left > 0 ? '남은 ' + left.toLocaleString() : left < 0 ? '+' + (-left).toLocaleString() + ' 초과' : '계획 완료'}</b></span></div>
@@ -731,7 +737,6 @@ document.addEventListener('click', e => {
     linked.forEach(([x, y]) => x.rows.splice(x.rows.indexOf(y), 1));
     rowsOf(it).splice(rowsOf(it).indexOf(r), 1); toast('삭제했습니다');
   }
-  if (a === 'send') return sendResult();
   if (a === 'pdf') return preview();
   save(); viewCount();
 });
@@ -744,14 +749,85 @@ function resultCsv() {
     rows.push([BUYERS[job.buyer], job.order || it.order, job.po, it.kind, job.mode === 'pack' ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date]); }));
   return rows.length > 1 ? '﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
-async function sendResult() {
-  const csv = resultCsv(); if (!csv) return toast('입력한 수량이 없습니다');
-  const name = `프리컷작업결과_${(job.order || who(job.label) || '').replace(/[\\/:*?"<>|, ]+/g, '_')}_${job.date.replace('/', '')}.csv`;
-  const file = new File([csv], name, {type:'text/csv'});
-  if (navigator.canShare?.({files:[file]})) { try { await navigator.share({files:[file], title:name}); return; } catch (e) { if (e.name === 'AbortError') return; } }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = name; a.click();
-  toast('휴대폰 다운로드 폴더에 저장했습니다');
+// ---------- PDF 파일 만들기 (화면의 A4 양식을 그림으로 찍어 PDF 에 담는다) ----------
+async function pageImages() {
+  let css, pages, extra = '';
+  if (job.buyer === 'trendfulla') {
+    css = [...document.querySelectorAll('style')].map(x => x.textContent).join('\n').replace(/@media print\{[\s\S]*$/, '');
+    pages = job.mode === 'pack' ? sheetPack() : sheetCount();
+  } else {
+    css = Form.css + FORM_FILL.replace(':host', '.shot');
+    pages = [...formHtml().querySelectorAll('.page')].map(p => p.outerHTML);
+    extra = 'shot';
+  }
+  const W = 794, H = 1123, scale = 2, out = [];
+  for (const html of pages) {
+    const box = document.createElement('div'); box.className = extra; box.innerHTML = `<style>${css}</style>${html}`;
+    const page = box.querySelector('.page,.a4'); page.style.cssText += ';margin:0;transform:none';
+    const xml = new XMLSerializer().serializeToString(box);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`;
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('양식을 그림으로 바꾸지 못했습니다')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    const data = atob(c.toDataURL('image/jpeg', 0.92).split(',')[1]);
+    out.push({w:c.width, h:c.height, bytes:Uint8Array.from(data, ch => ch.charCodeAt(0))});
+  }
+  return out;
 }
+// 장마다 그림 한 장을 A4 에 꽉 채운 PDF
+function buildPdf(images) {
+  const enc = new TextEncoder(), parts = [], offs = [];
+  let size = 0;
+  const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); size += b.length; };
+  const obj = (n, head, stream) => { offs[n] = size; push(`${n} 0 obj\n${head}`); if (stream) { push('\nstream\n'); push(stream); push('\nendstream'); } push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Count ${images.length} /Kids [${images.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`);
+  images.forEach((im, i) => {
+    const p = 3 + i * 3, draw = 'q 595.28 0 0 841.89 0 0 cm /Im Do Q';
+    obj(p, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /XObject << /Im ${p + 2} 0 R >> >> /Contents ${p + 1} 0 R >>`);
+    obj(p + 1, `<< /Length ${draw.length} >>`, draw);
+    obj(p + 2, `<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.bytes.length} >>`, im.bytes);
+  });
+  const xref = size, count = 3 + images.length * 3;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n` + offs.slice(1).map(o => String(o).padStart(10, '0') + ' 00000 n \n').join(''));
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts, {type:'application/pdf'});
+}
+
+// ---------- 결과 내보내기: 미리보기 -> PDF 저장 -> 카톡 ----------
+let ready = [], making = 0;                     // 미리보기를 여는 순간 파일을 만들어 둔다
+async function exportFiles() {
+  const base = `프리컷패킹리스트_${(job.order || who(job.label) || '결과').replace(/[\/:*?"<>|, ]+/g, '_')}_${String(job.date).split('/').map(x => x.padStart(2, '0')).join('')}`;
+  const files = [new File([buildPdf(await pageImages())], base + '.pdf', {type:'application/pdf'})];
+  const csv = resultCsv(); if (csv) files.push(new File([csv], base + '.csv', {type:'text/csv'}));
+  return files;
+}
+async function prepareFiles() {
+  const run = ++making; ready = [];
+  const save = $('#pbar [data-x=save]'), share = $('#pbar [data-x=share]');
+  try {
+    const files = await exportFiles(); if (run !== making) return;
+    ready = files; save.disabled = share.disabled = false; save.textContent = 'PDF 저장';
+  } catch (e) { save.textContent = 'PDF 실패'; toast('PDF 를 만들지 못했습니다: ' + e.message); }
+}
+const step = n => { const s = $('#steps'); if (s) s.innerHTML = ['① 미리보기 확인','② PDF 저장','③ 카톡으로 보내기'].map((t, i) => i === n ? `<b>${t}</b>` : i < n ? `✓ ${t.slice(2)}` : t).join(' → '); };
+const download = files => files.forEach((f, i) => setTimeout(() => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
+}, i * 700));
+async function shareFiles() {
+  if (navigator.canShare?.({files:ready})) {
+    try { await navigator.share({files:ready, title:ready[0].name}); step(3); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  download(ready); toast('바로 보낼 수 없어 두 파일을 저장했습니다. 카톡에서 첨부해 주세요.');
+}
+document.addEventListener('click', e => {
+  const a = e.target.closest('[data-x]')?.dataset.x; if (!a || !ready.length) return;
+  if (a === 'share') return shareFiles();
+  download([ready[0]]); step(2); toast('PDF 를 다운로드 폴더에 저장했습니다');
+});
 
 // ---------- 받은 파일 알아보기 (고른 파일, 카카오톡에서 공유한 파일 공통) ----------
 async function takeFile(buf, name) {
@@ -769,7 +845,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1203-7';
+const VER = '1203-9';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -831,7 +907,7 @@ function viewPack() {
   });
   h += common() + '</div>';
   const remain = job.items.reduce((s,it)=>s+it.units-packed(it),0), used = new Set(job.items.flatMap(it=>it.packs.map(p=>p.ct))).size;
-  $('#app').innerHTML = h + bottom(remain?'남은 수량 '+remain:'전부 담았습니다', used, `<button class="ghost" data-q="send" ${used?'':'disabled'}>보내기</button>`, used);
+  $('#app').innerHTML = h + bottom(remain?'남은 수량 '+remain:'전부 담았습니다', used, '', used);
 }
 function pack(i, units, ct = job.boxes[box]) {
   const it = job.items[i]; units = Math.min(units, it.units - packed(it));
@@ -995,9 +1071,11 @@ function fit() {
 function preview() {
   const old = job.buyer === 'trendfulla';       // 트렌드풀라는 기존 확인표 배치
   const pages = old ? (job.mode==='pack' ? sheetPack() : sheetCount()) : [];
-  $('#sheets').innerHTML = `<div id="pbar"><button data-a="closep">← 수정</button><button class="go" data-a="print">PDF 저장</button><button data-a="json">10번용 JSON 복사</button></div>` + (old ? pages.map(p=>`<div class="wrap">${p}</div>`).join('') : '<div id="formhost"></div>');
+  $('#sheets').innerHTML = `<div id="pbar"><button class="back" data-a="closep" aria-label="수정으로 돌아가기">← 수정</button><button class="go" data-x="save" disabled>PDF 만드는 중…</button><button class="kakao" data-x="share" disabled>카톡으로 보내기</button></div>
+    <div id="steps"><b>① 미리보기 확인</b> → ② PDF 저장 → ③ 카톡으로 보내기</div>` + (old ? pages.map(p=>`<div class="wrap">${p}</div>`).join('') : '<div id="formhost"></div>');
   if (!old) showForm();
   $('#toast').style.display='none'; pushView('preview'); document.body.classList.add('preview'); scrollTo(0,0); fit();
+  prepareFiles();
 }
 addEventListener('resize', fit);
 // 뒤로 버튼: PDF 미리보기 -> 입력 화면 -> 목록 순서로 돌아간다
