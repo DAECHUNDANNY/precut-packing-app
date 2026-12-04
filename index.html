@@ -160,7 +160,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .rsum div{background:#fff;border-radius:14px;padding:8px;text-align:center}.rsum small{display:block;font-size:12px;color:#667}.rsum b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
 .rsum .ok{background:#12a150;color:#fff}.rsum .ok small{color:#fff}
 .rhead{font-size:14px;color:#445;padding:8px 2px;overflow-wrap:anywhere}
-.rtabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;position:sticky;top:96px;z-index:4;background:#eef0f4;padding:6px 0}
+.rtabs{display:grid;grid-template-columns:1fr 1.1fr 1.4fr;gap:6px;position:sticky;top:96px;z-index:4;background:#eef0f4;padding:6px 0}
 .rtabs button{height:44px;border:2px solid #cdd3df;background:#fff;border-radius:12px;font-weight:800}.rtabs button.on{background:#14213d;border-color:#14213d;color:#fff}
 .rorder{font-weight:800;font-size:17px;margin:14px 2px 6px;overflow-wrap:anywhere}
 .rcard{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;border:3px solid #fff}
@@ -181,6 +181,56 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .find input{width:100%;height:50px;border:2px solid #cdd3df;border-radius:12px;padding:0 12px;font-size:18px;margin:2px 0 10px}
 .paper img{display:block;width:100%;margin-bottom:10px;box-shadow:0 1px 4px #0003}
 @media print{#review{max-width:none;padding:0}.rsum,.rhead,.rtabs{display:none}.paper img{margin:0;box-shadow:none;page-break-after:always}}
+/* ---------- 태블릿 (갤럭시 탭 세로·가로) ---------- */
+@media screen and (min-width:700px){
+  #app{max-width:1180px}
+  #app:has(.keypad){max-width:none}
+  .tabs{flex-wrap:wrap;overflow:visible}
+  .tabs button{font-size:18px;padding:10px 20px}
+  /* 첫 화면: 건 카드를 2~3줄로 */
+  .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;align-items:stretch}
+  .list button{margin:0;height:100%}
+  .pickbar{max-width:600px;margin:0 auto}
+  /* 수량 입력: 왼쪽 내역, 오른쪽 숫자판 고정 */
+  #app:has(.keypad)>:not(header):not(.keypad){margin-right:clamp(320px,42vw,420px)}
+  .keypad{left:auto;right:0;top:var(--head,68px);width:clamp(320px,42vw,420px);max-width:none;margin:0;border-top:0;border-left:3px solid #14213d;padding:12px;overflow-y:auto;display:flex;flex-direction:column}
+  .keypad .seg button{height:54px;font-size:19px}.keypad .num{height:72px}.keypad .num b{font-size:32px}
+  .keypad .keys{flex:1;grid-auto-rows:minmax(52px,1fr);max-height:420px}.keypad .keys button{height:auto;font-size:30px}
+  .keypad .add{height:66px;font-size:20px;flex:none}.keypad .quick button{min-height:46px;font-size:16px}
+  .qlist{padding-bottom:24px}
+  .line .no{font-size:22px}.line .q{font-size:19px}.line button{width:52px;height:52px}.size{font-size:32px}
+  /* 드롭십 담기: 품목 두 줄 */
+  #app .pad:has(>.item){display:grid;grid-template-columns:1fr 1fr;gap:10px;align-content:start}
+  #app .pad:has(>.item)>:not(.item){grid-column:1/-1}
+  #app .pad>.item{margin:0}
+  .bottom .in{max-width:900px}
+  /* 박스 확인: 카드 두 줄 */
+  #pbar button{flex:0 1 260px;font-size:18px}#pbar button.back{flex:0 0 auto}
+  #review{max-width:1100px;display:grid;grid-template-columns:1fr 1fr;gap:0 12px;align-content:start}
+  #review>:not(.rcard){grid-column:1/-1}
+  #review .rcard{margin-bottom:12px;align-self:start}
+  #review .rcard.bx{align-self:stretch}
+  .rtabs{grid-template-columns:repeat(3,minmax(0,220px));justify-content:center;width:100%}
+  header{margin:0 calc(50% - 50vw);padding-left:20px;padding-right:20px}
+  body{overflow-x:hidden}
+  .paper{max-width:760px;width:100%;margin:0 auto}
+}
+@media screen and (min-width:1000px){ .rcard .act button{height:58px} }
+/* ---------- 작은 글씨 키우기 (현장 작업자 연령 고려). 큰 숫자는 그대로 ---------- */
+@media screen{
+  .ship{font-size:16px}.ship i{font-size:14px}.ship small{font-size:13.5px}
+  .badge{font-size:14px}.list span{font-size:15.5px;line-height:1.5}
+  label.sm{font-size:15px}.frow b{font-size:16px}.frow span{font-size:14px}summary{font-size:14px}
+  .status span{font-size:16px}.got,.sm2,.plan{font-size:15px}.card.sum .plan b{font-size:18px}
+  .tag2{font-size:14px;width:60px}.line .q{font-size:17px}.hint{font-size:15.5px}.warn,.card.warn{font-size:15.5px;line-height:1.55}
+  .num small{font-size:13.5px}.quick,.quick button{font-size:15px}.quick button small{font-size:13px}
+  .ords span,.ords small{font-size:14px}.tabs button small{font-size:13.5px}
+  .item .n b{font-size:17px}.item .n span{font-size:15px}.qty small{font-size:12.5px}.total{font-size:15px}
+  #steps{font-size:14.5px}.rsum small{font-size:15px}.rhead{font-size:16px}.rtabs button{font-size:16px}
+  .rcard em{font-size:13.5px}.rcard .diff{font-size:16px}.rcard .top small{font-size:15px}.rcard .tot>span{font-size:18px}
+  .bx .no small{font-size:15px}
+}
+@media screen and (min-width:700px){ .keypad .num small{font-size:15px}.line .q{font-size:20px}.keypad .quick button{font-size:17px} }
 </style></head><body>
 <div id="app"></div>
 <div id="sheets"></div>
@@ -422,6 +472,8 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 
   function draw(data) {
     const pages = [], {per, total} = count(data.blocks);
+    const onPage = [], seen = new Set();          // 장마다 박스 합계 (오른쪽 빨간 숫자의 합)
+    const tally = n => { onPage[pages.length - 1] = (onPage[pages.length - 1] || 0) + n; };
     let c, y;
     const text = (t, x, ty, size, {color = INK, align = 'left', bold = true, max} = {}) => {
       c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic';
@@ -479,6 +531,8 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
           text('#' + x.s + (x.e > x.s ? ' ∫ ' + x.e : ''), 620, y + 42, 38, {max: 250});
           text(num(x.ea), 1000, y + 42, 38, {align: 'right'}); text('EA', 1012, y + 42, 32);
           if (x.j || x.mix) text(x.j ? '합포' : 'MIX', 1140, y + 42, 28, {color: RED, align: 'center'});
+          // 드롭십은 이 장에서 처음 나온 박스를 센다
+          for (let n = x.s; b.lines && n <= x.e && n - x.s < 3000; n++) if (!seen.has(n)) { seen.add(n); tally(1); }
           y += 58;
         });
         rule(360, y + 2, W - 60, 1, '#999'); y += 8;
@@ -508,17 +562,16 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
           line(r.x ? r.x.s : null, r.x ? r.x.ea : null, y + 48);
           text('∫', 680, y + 104, 46, {bold: false}); text('∫', 930, y + 104, 46, {bold: false});
           line(r.x ? r.x.e : null, r.x ? r.x.ea : null, y + 152);
-          if (r.x && !counted) { text(String(per[i]), 1130, y + 104, 40, {color: RED, align: 'center'}); counted = true; }
+          if (r.x && !counted) { text(String(per[i]), 1130, y + 104, 40, {color: RED, align: 'center'}); tally(per[i]); counted = true; }
         } else if (r.total) {
           text('Total', 700, y + 50, 38);
           if (!b.lines) rule(850, y + 56, 980, 2); else text(num(sumEA(b.lines)), 980, y + 50, 40, {align: 'right'});
           text('EA', 992, y + 50, 34);
-          if (b.lines && per[i] && !counted) text(String(per[i]), 1130, y + 50, 40, {color: RED, align: 'center'});
+          if (b.lines && per[i] && !counted) { text(String(per[i]), 1130, y + 50, 40, {color: RED, align: 'center'}); tally(per[i]); counted = true; }
         } else if (r.none) {
           text('(입력 없음)', 620, y + 44, 34, {color: '#777', bold: false});
         } else {
           line(r.x ? r.x.s : null, r.x ? r.x.ea : null, y + 46);
-          if (r.x && !counted && list.length === 1) counted = true;
           if (r.x && (r.x.j || r.x.mix)) text(r.x.j ? '합포' : 'MIX', 1130, y + 46, 30, {color: RED, align: 'center'});
         }
         y += heightOf(r);
@@ -528,6 +581,11 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     });
     pages.forEach((canvas, n) => {                     // 장수는 아래 가운데 빨간 글씨
       c = canvas.getContext('2d');
+      // 오른쪽 빨간 박스 수 아래: 이 장의 박스 합계 (빈 양식은 손으로 적는 칸)
+      rule(1040, H - 122, 1214, 3, RED);
+      text('이 장', 1030, H - 66, 30, {color: RED, align: 'right'});
+      if (data.blank) rule(1050, H - 60, 1140, 2, RED); else text(num(onPage[n] || 0), 1096, H - 62, 52, {color: RED, align: 'center', max: 100});
+      text('C/T', 1214, H - 66, 28, {color: RED, align: 'right'});
       text(`${n + 1} / ${pages.length} 장`, W / 2, H - 48, 34, {color: RED, align: 'center'});
       c.strokeStyle = RED; c.lineWidth = 3; c.beginPath();
       if (c.roundRect) { c.roundRect(W / 2 - 100, H - 88, 200, 56, 28); c.stroke(); }
@@ -1108,14 +1166,14 @@ function home() {
     h += `<label class="sm">출고 주차</label><select class="big" id="week">${book.sheets.map(s=>`<option ${s===week?'selected':''}>${esc(s)}</option>`).join('')}</select><div class="list" style="margin-top:12px">`;
     let n = 0;
     const combos = COMBO.includes(buyer);
-    if (combos && !picking) groups.forEach((g,gi) => {
-      if (tabOf(g) !== buyer || g.drop || ordersOf(g).length < 2) return;
-      const orders = ordersOf(g);
-      h += `<button class="combo" data-a="combo" data-g="${gi}"><span class="badge">컨테이너 합본</span>
-        <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}</span></button>`;
-    });
     groups.forEach((g,gi) => {
       if (tabOf(g) !== buyer) return;
+      // 합본 카드는 자기 출고일 자리에 (드롭십과 날짜순으로 섞인다)
+      if (combos && !picking && !g.drop && ordersOf(g).length > 1) {
+        const orders = ordersOf(g);
+        h += `<button class="combo" data-a="combo" data-g="${gi}"><span class="badge">컨테이너 합본</span>
+          <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}</span></button>`;
+      }
       const orders = [...new Set(g.rows.map(r=>r.order))];
       (g.drop ? [orders.join(', ')] : orders).forEach(o => {
         n++;
@@ -1224,6 +1282,7 @@ function viewCount() {
   const sameJob = shown === job.id;
   const scroll = sameJob ? scrollY : 0, left0 = sameJob ? ($('.tabs')?.scrollLeft || 0) : 0;
   $('#app').innerHTML = h;
+  document.documentElement.style.setProperty('--head', ($('header')?.offsetHeight || 68) + 'px');
   shown = job.id;
   scrollTo(0, scroll);
   keepTab(left0);
@@ -1457,7 +1516,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-25';
+const VER = '1204-28';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -1552,7 +1611,7 @@ function toJson() {
 
 // ---------- 출력: PC 프로그램과 같은 A4 양식 ----------
 // ---------- 박스 확인: 실물 박스를 보며 품목별·박스번호별로 체크한 뒤 서류를 보낸다 ----------
-let view = 'check';                              // check=품목별, box=박스 번호순, paper=서류 모양
+let view = 'check';                              // check=품목별, box=박스 번호순, paper=수기형태로 보기
 const sig = b => b.lines.map(x => `${x.s}-${x.e}:${x.ea}`).join(',');
 const isChecked = b => job.checked?.[b.key] === sig(b);
 const ctRange = x => x.e > x.s ? `#${x.s} ~ ${x.e}` : `#${x.s}`;
@@ -1562,7 +1621,7 @@ function reviewHtml() {
   const ea = data.blocks.reduce((s, b) => s + Sheet.sumEA(b.lines), 0);
   let h = `<div class="rsum"><div><small>총 카턴</small><b>${total}</b></div><div><small>총 수량 EA</small><b>${ea.toLocaleString()}</b></div><div class="${done === all ? 'ok' : ''}"><small>확인</small><b>${done}/${all}</b></div></div>
     <div class="rhead">${esc([data.buyer, data.orders, data.collection, data.po ? 'PO ' + data.po : ''].filter(Boolean).join(' · '))}</div>
-    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '서류 모양']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '수기형태로 보기']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   if (view === 'paper') return h + '<div class="paper" id="paper"><p>그림을 만드는 중…</p></div>';
   if (view === 'box') {
     const boxes = new Map();
