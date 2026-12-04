@@ -2001,6 +2001,14 @@ function buildPdf(images, data) {
   return new Blob(parts, {type:'application/pdf'});
 }
 
+// 받은 PC 에서 열고 버튼을 누르면 PACKING LIST 엑셀이 내려받아지는 HTML 한 장
+function excelHtml(bytes, name, notes) {
+  let b = ''; for (let i = 0; i < bytes.length; i += 8192) b += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  const warn = [...notes, ...(accOf() ? [`부자재 추가 카톤 ${accOf()} C/T 는 엑셀에 넣지 않았습니다. 총 카턴에 더해 주세요.`] : [])];
+  return `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${esc(name)}<\/title><\/head><body style="font-family:'맑은 고딕',sans-serif;color:#14213d;max-width:760px;margin:0 auto;padding:32px;line-height:1.7">`
+    + `<h2>${esc(name.replace(/\.xlsx$/, ''))}</h2><p><a download="${esc(name)}" href="data:${XLSX_TYPE};base64,${btoa(b)}" style="display:inline-block;padding:18px 36px;background:#14213d;color:#fff;border-radius:10px;font-size:22px;font-weight:700;text-decoration:none">엑셀 받기</a></p>`
+    + (warn.length ? `<p><b>꼭 확인</b><br>${warn.map(esc).join('<br>')}</p>` : '') + '<\/body><\/html>';
+}
 // ---------- 결과 내보내기: 미리보기 -> PDF 저장 -> 카톡 ----------
 let ready = [], making = 0;                     // 미리보기를 여는 순간 파일을 만들어 둔다
 async function exportFiles() {
@@ -2013,7 +2021,9 @@ async function exportFiles() {
   if (hasPacking() && csv) {
     try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
       const made = Packing.make(packingJob()); notes.push(...made.warnings);
-      files.push(new File([made.bytes], base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.xlsx', {type:XLSX_TYPE}));
+      const name = base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.xlsx';
+      files.push(new File([made.bytes], name, {type:XLSX_TYPE}),
+        new File([excelHtml(made.bytes, name, made.warnings)], base.replace('프리컷패킹리스트', '엑셀받기') + '.html', {type:'text/html'}));
     } catch (e) { notes.push('PACKING LIST 엑셀을 만들지 못했습니다: ' + e.message); }
   }
   const {stop} = check();
@@ -2041,7 +2051,7 @@ const step = n => { const s = $('#steps'); if (s) s.innerHTML = ['① 박스 확
 const download = files => files.forEach((f, i) => setTimeout(() => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
 }, i * 700));
-// 카톡으로는 PDF 하나만 보낸다. 본사 변환용 데이터는 PDF 안에 들어 있다 (ZIP·엑셀은 휴대폰 공유가 막혀 있다)
+// 카톡으로는 PDF 와 [엑셀 받기] HTML 을 한 번에 보낸다 (엑셀·ZIP 은 휴대폰 공유가 막혀 있어 엑셀을 HTML 속에 담는다)
 let agreed = false;
 function shareLabel() { const b = $('#pbar [data-x=share]'); if (b) b.textContent = '카톡으로 보내기'; }
 const inApp = () => /KAKAOTALK|; wv\)|NAVER|Line\//i.test(navigator.userAgent);
@@ -2055,13 +2065,13 @@ async function shareFiles() {
       if (navigator.userActivation && !navigator.userActivation.isActive) return shareHelp('<b>[카톡으로 보내기]</b> 를 한 번 더 눌러 주세요.');
     }
   }
-  const file = ready[0];
+  const files = ready.filter(f => /\.(pdf|html)$/.test(f.name));     // PDF, 엑셀받기 HTML
   let why = navigator.share ? '이 브라우저는 파일 공유를 받지 않습니다' : '이 브라우저에는 공유 기능이 없습니다';
-  if (file && navigator.canShare?.({files:[file]})) {
+  if (navigator.canShare?.({files})) {
     try {
-      await navigator.share({files:[file]});
+      await navigator.share({files});
       step(3);
-      shareHelp('보냈습니다. 카톡 대화방에 PDF 가 있는지 확인해 주세요.' + (ready[1] ? '<br>본사는 이 PDF 로 PACKING LIST 엑셀을 만듭니다.' : ''));
+      shareHelp('보냈습니다. 카톡 대화방에 ' + (files[1] ? 'PDF 와 엑셀받기 파일 <b>두 개</b>가' : 'PDF 가') + ' 있는지 확인해 주세요.');
       return;
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -2069,8 +2079,8 @@ async function shareFiles() {
       why = `${e.name}: ${e.message}`;
     }
   }
-  download([file]);
-  shareHelp(`PDF 를 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${esc(file.name)}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
+  download(files);
+  shareHelp(`파일을 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${files.map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
 }
 // 안내는 사라지지 않게 (현장에서 캡처해 보낼 수 있도록)
 function shareHelp(html) {
@@ -2099,7 +2109,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-37';
+const VER = '1204-38';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
