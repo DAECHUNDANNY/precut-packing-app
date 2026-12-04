@@ -1173,6 +1173,18 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     });
   }
 
+  // 작업 여러 건 -> 엑셀 1개 (본사 변환용)
+  function book(jobs) {
+    const sheets = [], warnings = [], used = new Set();
+    for (const job of jobs) {
+      const made = make(job), sh = made.sheet;
+      for (let n = 2, base = sh.title; used.has(sh.title.toUpperCase()); n++) sh.title = `${base.slice(0, 27)} (${n})`;
+      used.add(sh.title.toUpperCase()); sheets.push(sh);
+      warnings.push(...made.warnings.map(w => `${sh.title}: ${w}`));
+    }
+    return {bytes:xlsx(sheets), warnings};
+  }
+
   // job = {buyer:'andover'|'riley', drop, orders:[…], info:{오더:{po,name}}, lines:[{order, kind, s, e, ea, mix}]}
   function make(job) {
     const warnings = [];
@@ -1189,7 +1201,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     return {bytes:xlsx([out.sheet]), sheet:out.sheet, cartons:out.cartons, units:out.units, warnings};
   }
 
-  g.Packing = {make, ordersIn, draw};
+  g.Packing = {make, book, ordersIn, draw};
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -1669,17 +1681,25 @@ let ready = [], making = 0;                     // 미리보기를 여는 순간
 async function exportFiles() {
   const base = `프리컷패킹리스트_${(job.orders ? `${job.orders[0]}외${job.orders.length-1}` : job.order || who(job.label) || '결과').replace(/[\/:*?"<>|, ]+/g, '_')}_${String(job.date).split('/').map(x => x.padStart(2, '0')).join('')}`;
   const images = await pageImages();
+  let packNote = '';
+  if (srForm() && entries().list.some(l => l.length))      // 드롭십 PDF 에는 PACKING LIST 장도 붙인다
+    try { images.push(...toImages(Packing.draw(Packing.make(packingJob()).sheet))); }
+    catch (e) { packNote = 'PDF 에 PACKING LIST 를 넣지 못했습니다: ' + e.message; }
   const files = [new File([buildPdf(images)], base + '.pdf', {type:'application/pdf'})];
   let notes = [];
   if (!hasPacking()) { const csv = resultCsv(); if (csv) files.push(new File([csv], base + '.csv', {type:'text/csv'})); }
   else if (entries().list.some(l => l.length)) {
     try {                                   // 엑셀이 안 만들어져도 PDF 는 보낼 수 있게
-      const made = Packing.make(packingJob()); notes = made.warnings;
+      const data = packingJob(), made = Packing.make(data); notes = made.warnings;
       const name = base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST');
+      // 본사 변환 프로그램이 읽는 값 (카톡은 글 파일은 보내진다)
+      const json = JSON.stringify({type:'precut-packing', v:1, date:job.date, dest:job.drop ? (who(job.label) || job.dest) : job.dest, ...data}, null, 1);
+      files.push(new File([json], base.replace('프리컷패킹리스트', '본사변환용') + '.txt', {type:'text/plain'}));
       files.push(new File([made.bytes], name + '.xlsx', {type:XLSX_TYPE}));
     } catch (e) { notes = ['PACKING LIST 를 만들지 못해 PDF 만 만들었습니다: ' + e.message]; }
   }
   const {stop} = check();
+  if (packNote) notes.push(packNote);
   files.notes = [...new Set([...stop, ...notes])];       // 계획 차이는 품목 카드에 보인다
   files.images = images.map((im, i) => new File([im.bytes], `${base}_${i + 1}.jpg`, {type:'image/jpeg'}));
   return files;
@@ -1709,7 +1729,7 @@ const download = files => files.forEach((f, i) => setTimeout(() => {
 }, i * 700));
 // 카톡에는 장마다 그림으로 보낸다. 안 되는 기기는 PDF 로
 const shareSets = () => srForm() ? [[ready[0]]] : [ready.images, [ready[0]]];
-const dataName = () => ready[1]?.name.endsWith('.csv') ? 'CSV' : '엑셀(PACKING LIST)';
+const dataName = () => ready[1]?.name.endsWith('.csv') ? 'CSV' : 'TXT(본사 변환용)';
 const inApp = () => /KAKAOTALK|; wv\)|NAVER|Line\//i.test(navigator.userAgent);
 async function shareFiles() {
   const left = sheetData().blocks.filter(b => !isChecked(b)).length;
@@ -1726,7 +1746,7 @@ async function shareFiles() {
   download(srForm() ? [...ready] : [...ready.images, ...ready]);
   shareHelp(`바로 보내지 못해 파일을 다운로드 폴더에 저장했습니다.<br>카톡 대화방 [+] → 사진(그림)과 파일(PDF·엑셀)에서 보내 주세요.<br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
 }
-// 엑셀(CSV)만 따로 보낸다. 안드로이드 브라우저는 엑셀 공유를 막을 수 있어 그때는 저장하고 안내한다
+// 본사 변환용 TXT(트렌드풀라는 CSV)를 따로 보낸다. 안 되는 기기는 저장하고 안내한다
 async function shareData() {
   const file = ready[1]; if (!file) return;
   let why = '이 브라우저에는 공유 기능이 없습니다';
@@ -1760,7 +1780,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-34';
+const VER = '1204-35';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
