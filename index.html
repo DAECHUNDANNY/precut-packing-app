@@ -155,6 +155,8 @@ body.preview #sheets{display:block;background:#777;padding:70px 0 20px;min-heigh
 }
 /* 박스 확인 화면 */
 body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-height:100vh}
+#xshare{display:block;width:calc(100% - 24px);max-width:496px;margin:8px auto;padding:13px;border:0;border-radius:12px;background:#1d6f42;color:#fff;font:800 16px inherit;font-family:inherit}
+#xshare[hidden]{display:none}
 #review{max-width:520px;margin:0 auto;padding:0 12px}
 .rsum{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:8px}
 .rsum div{background:#fff;border-radius:14px;padding:8px;text-align:center}.rsum small{display:block;font-size:12px;color:#667}.rsum b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -1610,7 +1612,7 @@ function resultCsv() {          // 트렌드풀라는 아직 CSV 로 보낸다
     rows.push([BUYERS[job.buyer], job.order || it.order, inf.po, it.kind, job.mode === 'pack' ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, inf.name, job.drop ? (who(job.label) || job.dest) : job.dest]); }));
   return rows.length > 1 ? '﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
-// ---------- 서류 그림: 본선적은 손으로 쓰던 배치(sheet.js), 드롭십은 SR PACKING LIST 모양(packing.js) ----------
+// ---------- 서류 그림: 손으로 쓰던 배치(sheet.js). 드롭십은 이것을 PDF 로, SR PACKING LIST 는 엑셀로 보낸다 ----------
 const srForm = () => job.drop && hasPacking();
 function sheetData() {
   const {list} = entries();
@@ -1633,7 +1635,10 @@ function sheetData() {
   return {buyer:title, orders, collection, po, date:job.date, drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
 }
 async function pageImages() {
-  return (srForm() ? Packing.draw(Packing.make(packingJob()).sheet) : Sheet.draw(sheetData())).map(c => {
+  return toImages(Sheet.draw(sheetData()));
+}
+function toImages(canvases) {
+  return canvases.map(c => {
     const url = c.toDataURL('image/jpeg', 0.92), raw = atob(url.split(',')[1]);
     return {w:c.width, h:c.height, url, bytes:Uint8Array.from(raw, ch => ch.charCodeAt(0))};
   });
@@ -1684,7 +1689,9 @@ async function prepareFiles() {
   const save = $('#pbar [data-x=save]'), share = $('#pbar [data-x=share]');
   try {
     const files = await exportFiles(); if (run !== making) return;
-    ready = files; save.disabled = share.disabled = false; save.textContent = files[1] ? '파일 저장' : 'PDF 저장';
+    ready = files; save.disabled = share.disabled = false;
+    if (files[1]) { const b = $('#xshare'); b.hidden = false; b.textContent = `${dataName()} 카톡 보내기`; }
+    if (srForm()) share.textContent = 'PDF 카톡 보내기'; save.textContent = files[1] ? '파일 저장' : 'PDF 저장';
     packNotes(files.notes);
   } catch (e) { save.textContent = '파일 실패'; shareHelp('파일을 만들지 못했습니다: ' + esc(e.message)); }
 }
@@ -1701,7 +1708,7 @@ const download = files => files.forEach((f, i) => setTimeout(() => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
 }, i * 700));
 // 카톡에는 장마다 그림으로 보낸다. 안 되는 기기는 PDF 로
-const shareSets = () => [ready.images, [ready[0]]];
+const shareSets = () => srForm() ? [[ready[0]]] : [ready.images, [ready[0]]];
 const dataName = () => ready[1]?.name.endsWith('.csv') ? 'CSV' : '엑셀(PACKING LIST)';
 const inApp = () => /KAKAOTALK|; wv\)|NAVER|Line\//i.test(navigator.userAgent);
 async function shareFiles() {
@@ -1712,12 +1719,23 @@ async function shareFiles() {
   if (files) {
     try {
       await navigator.share({files}); step(3);
-      if (ready[1]) { download([ready[1]]); shareHelp(`${files[0].type === 'image/jpeg' ? '그림' : 'PDF'}을 보냈습니다. ${dataName()} 은 다운로드 폴더에 저장했으니 카톡 [+] → 파일에서 한 번 더 보내 주세요.`); }
+      if (ready[1]) shareHelp(`${files[0].type === 'image/jpeg' ? '그림' : 'PDF'}을 보냈습니다. 이어서 <b>[${dataName()} 카톡 보내기]</b> 를 눌러 주세요.`);
       return;
     } catch (e) { if (e.name === 'AbortError') return; why = `${e.name}: ${e.message}`; }
   }
-  download([...ready.images, ...ready]);
+  download(srForm() ? [...ready] : [...ready.images, ...ready]);
   shareHelp(`바로 보내지 못해 파일을 다운로드 폴더에 저장했습니다.<br>카톡 대화방 [+] → 사진(그림)과 파일(PDF·엑셀)에서 보내 주세요.<br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
+}
+// 엑셀(CSV)만 따로 보낸다. 안드로이드 브라우저는 엑셀 공유를 막을 수 있어 그때는 저장하고 안내한다
+async function shareData() {
+  const file = ready[1]; if (!file) return;
+  let why = '이 브라우저에는 공유 기능이 없습니다';
+  if (navigator.canShare?.({files:[file]})) {
+    try { await navigator.share({files:[file]}); step(3); return; }
+    catch (e) { if (e.name === 'AbortError') return; why = `${e.name}: ${e.message}`; }
+  } else if (navigator.share) why = '이 브라우저는 이 파일 공유를 받지 않습니다';
+  download([file]); step(2);
+  shareHelp(`이 휴대폰에서는 바로 보낼 수 없어 <b>다운로드 폴더에 저장</b>했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 아래 파일을 골라 보내 주세요.<br><b>${esc(file.name)}</b><br><small>${esc(why)} · ${VER}</small>`);
 }
 // 안내는 사라지지 않게 (현장에서 캡처해 보낼 수 있도록)
 function shareHelp(html) {
@@ -1729,6 +1747,7 @@ function shareHelp(html) {
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-x]')?.dataset.x; if (!a || !ready.length) return;
   if (a === 'share') return shareFiles();
+  if (a === 'xlsx') return shareData();
   download(ready); step(2); toast(ready[1] ? `출력용 PDF 와 ${dataName()} 을 다운로드 폴더에 저장했습니다` : '출력용 PDF 를 다운로드 폴더에 저장했습니다');
 });
 
@@ -1741,7 +1760,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-33';
+const VER = '1204-34';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -1846,7 +1865,7 @@ function reviewHtml() {
   const ea = data.blocks.reduce((s, b) => s + Sheet.sumEA(b.lines), 0);
   let h = `<div class="rsum"><div><small>총 카턴</small><b>${total}</b></div><div><small>총 수량 EA</small><b>${ea.toLocaleString()}</b></div><div class="${done === all ? 'ok' : ''}"><small>확인</small><b>${done}/${all}</b></div></div>
     <div class="rhead">${esc([data.buyer, data.orders, data.collection, data.po ? 'PO ' + data.po : ''].filter(Boolean).join(' · '))}</div>
-    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', srForm() ? 'PACKING LIST' : '수기형태로 보기']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '수기형태로 보기']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   if (view === 'paper') return h + '<div class="paper" id="paper"><p>그림을 만드는 중…</p></div>';
   if (view === 'box') {
     const boxes = new Map();
@@ -1879,7 +1898,11 @@ async function showReview(keep) {
   const y = scrollY;
   $('#review').innerHTML = reviewHtml();
   if (view === 'paper') {
-    try { const images = await pageImages(), box = $('#paper'); if (box) box.innerHTML = images.map((im, i) => `<img src="${im.url}" alt="${i + 1}쪽">`).join(''); }
+    try { const tags = list => list.map((im, i) => `<img src="${im.url}" alt="${i + 1}쪽">`).join('');
+      let html = tags(await pageImages());
+      if (srForm()) try { html += '<p><b>엑셀 PACKING LIST 미리보기</b></p>' + tags(toImages(Packing.draw(Packing.make(packingJob()).sheet))); }
+        catch (e) { html += `<div class="warn">${esc(e.message)}</div>`; }
+      const box = $('#paper'); if (box) box.innerHTML = html; }
     catch (e) { $('#paper').innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
   }
   scrollTo(0, keep ? y : 0);
@@ -1906,7 +1929,7 @@ document.addEventListener('input', e => {
 function preview() {
   view = 'check';
   $('#sheets').innerHTML = `<div id="pbar"><button class="back" data-a="closep" aria-label="수정으로 돌아가기">← 수정</button><button class="go" data-x="save" disabled>파일 만드는 중…</button><button class="kakao" data-x="share" disabled>카톡으로 보내기</button></div>
-    <div id="steps"><b>① 박스 확인</b> → ② 파일 저장 → ③ 카톡으로 보내기</div>${inApp() ? '<div class="warn">카톡 안에서 연 화면은 바로 보내기가 안 됩니다.<div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>' : ''}<div id="review"></div>`;
+    <div id="steps"><b>① 박스 확인</b> → ② 파일 저장 → ③ 카톡으로 보내기</div><button id="xshare" data-x="xlsx" hidden></button>${inApp() ? '<div class="warn">카톡 안에서 연 화면은 바로 보내기가 안 됩니다.<div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>' : ''}<div id="review"></div>`;
   $('#toast').style.display='none'; pushView('preview'); document.body.classList.add('preview');
   showReview();
   prepareFiles();
