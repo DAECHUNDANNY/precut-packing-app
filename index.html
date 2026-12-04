@@ -474,7 +474,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
   // data = {drop:true, label, buyer, po, collection, date, blank, list:[{order, code, qty, bpu, packs:[{ct, ea}]}]}
   //   수량 앞 ✓ · 같은 박스에 담은 줄은 빨간 괄호로 묶어 #번호 · 나눠 담은 품목은 수량에 ○ 치고 #번호별 EA
   function drawDrop(data) {
-    const pages = [], X = [50, 270, 480, 860, 1000], RIGHT = 1190;   // 거래처 | 오더 | 품목 | 수량 | 박스 표시
+    const pages = [], X = [50, 250, 440, 790, 930], RIGHT = 1202;   // 거래처 | 오더 | 품목 | 수량 | 박스 표시
     const total = new Set(data.list.flatMap(r => r.packs.map(p => p.ct))).size;
     let c, y, top;
     const text = (t, x, ty, size, {color = INK, align = 'left', bold = true, max} = {}) => {
@@ -503,9 +503,10 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     }
     // 한 장이 끝나면: 세로줄과 거래처 칸
     function close() {
+      const words = wrap(data.label, 30, X[1] - X[0] - 20);
+      y = Math.max(y, top + words.length * 40 + 16);       // 줄이 적어도 거래처 이름이 표 밖으로 나가지 않게
       [X[0], X[1], X[2], X[3], X[4]].forEach(x => line(x, top, x, y));
       line(X[0], y, X[4], y, 3);
-      const words = wrap(data.label, 30, X[1] - X[0] - 20);
       words.forEach((l, i) => text(l.trim(), (X[0] + X[1]) / 2, (top + y) / 2 - (words.length - 1) * 20 + i * 40 + 10, 30, {align: 'center', max: 205}));
     }
     // 같은 박스 하나에만 담은 줄이 이어지면 한 묶음
@@ -514,7 +515,24 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
       const one = r.packs.length === 1 ? r.packs[0].ct : null, last = groups.at(-1);
       if (one !== null && last && last.ct === one) last.rows.push(r); else groups.push({ct:one, rows:[r]});
     });
-    const rowH = r => r.packs.length > 1 ? Math.max(56, r.packs.length * 42 + 14) : 56;
+    // 같은 박스가 두 군데 이상에 적히면 합포 -> 'Mix' (현장 표시와 같게)
+    const places = new Map(), seenAt = ct => places.set(ct, (places.get(ct) || 0) + 1);
+    groups.forEach(g => { if (g.ct !== null) seenAt(g.ct); else g.rows.forEach(r => { if (r.packs.length > 1) r.packs.forEach(p => seenAt(p.ct)); }); });
+    const isMix = ct => places.get(ct) > 1;
+    // 나눠 담은 줄에 적을 글: 같은 수량이 3박스 이상 이어지면 '#5003~5007 7EA씩', 끝에 합계
+    function splitText(r) {
+      if (r.packs.length < 2) return [];
+      const out = [];
+      for (let i = 0; i < r.packs.length;) {
+        let j = i;
+        while (j + 1 < r.packs.length && r.packs[j + 1].ct === r.packs[j].ct + 1 && r.packs[j + 1].ea === r.packs[i].ea && !isMix(r.packs[j + 1].ct) && !isMix(r.packs[i].ct)) j++;
+        if (j - i >= 2) { out.push(`#${r.packs[i].ct}~${r.packs[j].ct}  ${num(r.packs[i].ea)}EA씩`); i = j + 1; }
+        else { out.push(`#${r.packs[i].ct}${isMix(r.packs[i].ct) ? ' Mix' : ''}  ${num(r.packs[i].ea)}EA`); i++; }
+      }
+      if (r.packs.length >= 3) out.push(`계 ${num(r.packs.reduce((a, p) => a + p.ea, 0))}EA`);
+      return out;
+    }
+    const rowH = r => r.packs.length > 1 ? Math.max(56, splitText(r).length * 42 + 14) : 56;
     const END = H - 330;                       // 아래 날짜·C/T 상자 자리
     page();
     groups.forEach(g => {
@@ -526,7 +544,9 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
           c.strokeStyle = RED; c.lineWidth = 4; c.beginPath();
           c.moveTo(X[4] + 14, a + 6); c.quadraticCurveTo(X[4] + 44, (a + b) / 2, X[4] + 14, b - 6); c.stroke();
           line(X[4], a, RIGHT, a, 3, RED); line(X[4], b, RIGHT, b, 3, RED);
-          text('#' + g.ct, X[4] + 48, (a + b) / 2 + 15, 44, {color: RED, max: 140});
+          const mid = (a + b) / 2, mx = isMix(g.ct);
+          text('#' + g.ct, X[4] + 50, mid + (mx && b - a >= 100 ? 0 : 15), 44, {color: RED, max: mx && b - a < 100 ? 118 : 160});
+          if (mx) { if (b - a >= 100) text('Mix', X[4] + 52, mid + 40, 34, {color: RED}); else text('Mix', RIGHT, mid + 12, 28, {color: RED, align: 'right'}); }
         }
         part = [];
       };
@@ -534,7 +554,8 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
         const h = rowH(r);
         if (y + h > END) { flush(); close(); page(); }
         const mid = y + h / 2 + 11, packed = r.packs.reduce((s, p) => s + p.ea, 0), want = r.qty * (r.bpu || 1);
-        text(r.order, (X[1] + X[2]) / 2, mid, 28, {align: 'center', max: 195});
+        const nos = String(r.order).split(', ');          // 구좌가 여럿이면 줄을 나눠 칸 안에
+        nos.forEach((no, i) => text(no, (X[1] + X[2]) / 2, mid + (i - (nos.length - 1) / 2) * (nos.length > 1 ? 23 : 0), nos.length > 1 ? 24 : 28, {align: 'center', max: 178}));
         text(r.code, (X[2] + X[3]) / 2, mid, 30, {align: 'center', max: 362});
         text(num(r.qty), X[4] - 18, mid, 32, {align: 'right'});
         // 다 담았으면 ✓, 아니면 수량 앞에 모자란 내용을 적는다
@@ -542,7 +563,8 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
         else if (!data.blank) text(packed ? `${num(packed)}EA만` : '미포장', X[3] + 8, mid - 3, 20, {color: RED, max: 74});
         if (r.packs.length > 1) {
           c.strokeStyle = RED; c.lineWidth = 4; c.beginPath(); c.ellipse(X[4] - 34, mid - 11, 34, 24, 0, 0, 2 * Math.PI); c.stroke();
-          r.packs.forEach((p, i) => text(`#${p.ct}  ${num(p.ea)}EA`, X[4] + 14, y + (h - r.packs.length * 42) / 2 + i * 42 + 32, 30, {color: RED, max: RIGHT - X[4] - 16}));
+          const lines = splitText(r);
+          lines.forEach((t, i) => text(t, X[4] + 14, y + (h - lines.length * 42) / 2 + i * 42 + 32, 30, {color: RED, max: RIGHT - X[4] - 16}));
           line(X[4], y, RIGHT, y, 3, RED); line(X[4], y + h, RIGHT, y + h, 3, RED);
         }
         line(X[1], y + h, X[4], y + h);
@@ -1630,7 +1652,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-30';
+const VER = '1204-31';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
