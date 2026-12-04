@@ -13,7 +13,7 @@ self.addEventListener('fetch',e=>{
   const u=new URL(e.request.url);
   if(e.request.method==='POST'&&u.pathname.endsWith('/share')) return e.respondWith(receive(e.request));
   if(e.request.mode==='navigate') return e.respondWith(
-    fetch(e.request,{cache:'no-store'}).then(r=>{ if(r.ok){const copy=r.clone(); caches.open(C).then(c=>c.put('index.html',copy));} return r; })
+    fetch(e.request,{cache:'no-store'}).then(r=>{ if(r.ok&&/\/(index\.html)?$/.test(u.pathname)){const copy=r.clone(); caches.open(C).then(c=>c.put('index.html',copy));} return r; })
       .catch(()=>caches.match('index.html')));
   e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)));
 });

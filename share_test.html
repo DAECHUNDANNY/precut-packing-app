@@ -1,0 +1,526 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>카톡 보내기 시험</title>
+<style>
+body{font-family:'Malgun Gothic',sans-serif;color:#14213d;max-width:520px;margin:0 auto;padding:14px;line-height:1.6}
+button{display:block;width:100%;min-height:64px;margin:10px 0 2px;border:2px solid #14213d;border-radius:14px;background:#fee500;font:800 19px 'Malgun Gothic',sans-serif;color:#14213d}
+p{margin:0 0 8px;font-size:15px;overflow-wrap:anywhere}
+</style></head><body>
+<h2>카톡 보내기 시험 (가짜 자료)</h2>
+<p>① 버튼을 하나씩 눌러 <b>나와의 채팅</b>에 보냅니다.<br>② 카톡에 파일이 실제로 도착했는지, 눌러서 열리는지 봅니다.<br>③ <b>되는 번호</b>를 알려 주세요. 아래에 뜨는 글을 캡처해도 됩니다.</p>
+<div id="list">준비 중…</div>
+<p id="ver"></p>
+<script>
+// 휴대폰에서 바로 PRECUT PACKING LIST.xlsx 만들기 (앤도버·라일리, 40FT·드롭십). 외부 라이브러리 없음.
+// 서식과 합포 규칙은 10번 프로그램(precut_packing_core.py / precut_dropship_core.py)의
+// build_sheet / detect_shared_cartons / build_dropship_sheet 를 그대로 옮긴 것이다.
+// compare_packing.py 로 파이썬 결과와 칸 단위로 대조한다. 한쪽을 고치면 다른 쪽도 확인할 것.
+(function (g) {
+  // ---------- 스타일이 있는 아주 작은 xlsx ----------
+  const L = n => String.fromCharCode(64 + n);
+  const THIN = {left:1, right:1, top:1, bottom:1};
+  const FONT = {name:'맑은 고딕', size:20, bold:true};
+  const MIXFONT = {name:'Calibri', size:20, bold:true, color:'FFFF0000'};
+  const YELLOW = 'FFFFFF00', HEAD = 'FFFFFFCC', TOTAL = 'FFFFF2CC';
+
+  function Sheet(title) {
+    const cells = new Map(), sh = {title, cells, merges:[], widths:{}, heights:{}, defaultHeight:null, fit:null};
+    const get = (r, c) => { const k = r + ',' + c; if (!cells.has(k)) cells.set(k, {r, c, v:null, f:null, s:{}}); return cells.get(k); };
+    sh.get = get;
+    sh.cell = (r, c, v, o = {}) => {
+      const x = get(r, c);
+      x.v = v ?? null; x.f = null;
+      x.s = {font:o.font || FONT, border:{...(o.border || THIN)}, wrap:!!o.wrap, fill:o.fill || null, nf:o.nf || x.s.nf || null, center:true};
+      return x;
+    };
+    sh.formula = (r, c, f, v, nf) => { const x = get(r, c); x.f = f; x.v = v; x.s.nf = nf; };
+    // openpyxl 의 merge_cells 와 같게: 바깥 테두리만 첫 칸 기준으로 다시 그린다
+    sh.merge = (r1, c1, r2, c2) => {
+      const start = get(r1, c1), end = cells.get(r2 + ',' + c2);
+      start.s.border ||= {};
+      if (end && end !== start) { if (end.s.border?.right) start.s.border.right = 1; if (end.s.border?.bottom) start.s.border.bottom = 1; }
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) if (r !== r1 || c !== c1) cells.set(r + ',' + c, {r, c, v:null, f:null, s:{}});
+      const b = start.s.border;
+      for (let r = r1; r <= r2; r++) for (let c = c1; c <= c2; c++) {
+        const x = get(r, c), edge = {top:r === r1, bottom:r === r2, left:c === c1, right:c === c2};
+        for (const side in edge) if (edge[side] && b[side]) x.s.border = {...x.s.border, [side]:1};
+      }
+      sh.merges.push(`${L(c1)}${r1}:${L(c2)}${r2}`);
+    };
+    return sh;
+  }
+
+  const xe = s => String(s).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+  const CRC = Array.from({length:256}, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc32 = b => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = CRC[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  function zip(files) {                       // 압축 없이 담는다
+    const enc = new TextEncoder(), parts = [], central = [];
+    let off = 0;
+    const head = (len, put) => { const b = new Uint8Array(len), d = new DataView(b.buffer); put((o, v) => d.setUint16(o, v, true), (o, v) => d.setUint32(o, v, true)); return b; };
+    for (const [name, text] of files) {
+      const n = enc.encode(name), data = typeof text === 'string' ? enc.encode(text) : text, crc = crc32(data);
+      const common = (u16, u32, o) => { u16(o, 20); u16(o + 2, 0x800); u16(o + 4, 0); u16(o + 6, 0); u16(o + 8, 0x21); u32(o + 10, crc); u32(o + 14, data.length); u32(o + 18, data.length); u16(o + 22, n.length); };
+      parts.push(head(30, (u16, u32) => { u32(0, 0x04034b50); common(u16, u32, 4); }), n, data);
+      central.push(head(46, (u16, u32) => { u32(0, 0x02014b50); u16(4, 20); common(u16, u32, 6); u32(42, off); }), n);
+      off += 30 + n.length + data.length;
+    }
+    const size = central.reduce((s, p) => s + p.length, 0);
+    const end = head(22, (u16, u32) => { u32(0, 0x06054b50); u16(8, files.length); u16(10, files.length); u32(12, size); u32(16, off); });
+    const all = [...parts, ...central, end], out = new Uint8Array(all.reduce((s, p) => s + p.length, 0));
+    let p = 0; for (const a of all) { out.set(a, p); p += a.length; }
+    return out;
+  }
+
+  function xlsx(sheets) {
+    const uniq = list => { const keys = list.map(x => JSON.stringify(x)); return {list, add(x) { const k = JSON.stringify(x); let i = keys.indexOf(k); if (i < 0) { i = list.length; list.push(x); keys.push(k); } return i; }}; };
+    const fonts = uniq([null]), fills = uniq([null, 'gray125']), borders = uniq([{}]), fmts = [], xfs = uniq([{font:0, fill:0, border:0, nf:0, align:null}]);
+    const nfId = nf => { if (!nf) return 0; if (nf === '@') return 49; let i = fmts.indexOf(nf); if (i < 0) i = fmts.push(nf) - 1; return 164 + i; };
+    const styleId = s => {
+      if (!s.font && !s.border && !s.nf && !s.fill) return 0;
+      const b = s.border || {};
+      return xfs.add({font:s.font ? fonts.add(s.font) : 0, fill:s.fill ? fills.add(s.fill) : 0,
+        border:borders.add({left:b.left || 0, right:b.right || 0, top:b.top || 0, bottom:b.bottom || 0}),
+        nf:nfId(s.nf), align:s.center ? (s.wrap ? 2 : 1) : null});
+    };
+    const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+    const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const sheetXml = sheets.map(sh => {
+      const rows = new Map();
+      for (const x of sh.cells.values()) (rows.get(x.r) || rows.set(x.r, []).get(x.r)).push(x);
+      for (const r in sh.heights) if (!rows.has(+r)) rows.set(+r, []);
+      const data = [...rows.keys()].sort((a, b) => a - b).map(r => {
+        const ht = sh.heights[r];
+        const cells = rows.get(r).sort((a, b) => a.c - b.c).map(x => {
+          const ref = L(x.c) + r, s = styleId(x.s);
+          if (x.f) return `<c r="${ref}" s="${s}"${typeof x.v === 'string' ? ' t="str"' : ''}><f>${xe(x.f)}</f><v>${xe(x.v)}</v></c>`;
+          if (typeof x.v === 'number') return `<c r="${ref}" s="${s}"><v>${x.v}</v></c>`;
+          if (x.v) return `<c r="${ref}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xe(x.v)}</t></is></c>`;
+          return `<c r="${ref}" s="${s}"/>`;
+        }).join('');
+        return `<row r="${r}"${ht ? ` ht="${ht}" customHeight="1"` : ''}>${cells}</row>`;
+      }).join('');
+      const cols = Object.entries(sh.widths).map(([k, w]) => { const n = k.charCodeAt(0) - 64; return `<col min="${n}" max="${n}" width="${w}" customWidth="1"/>`; }).join('');
+      return XML + `<worksheet ${NS}>` + (sh.fit ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '')
+        + '<sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews>'
+        + `<sheetFormatPr defaultRowHeight="${sh.defaultHeight || 15}"${sh.defaultHeight ? ' customHeight="1"' : ''}/>`
+        + `<cols>${cols}</cols><sheetData>${data}</sheetData>`
+        + (sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(m => `<mergeCell ref="${m}"/>`).join('')}</mergeCells>` : '')
+        + '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>'
+        + (sh.fit ? `<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="${sh.fit.height}"/>` : '')
+        + '</worksheet>';
+    });
+    const side = (n, on) => on ? `<${n} style="thin"/>` : `<${n}/>`;
+    const styles = XML + `<styleSheet ${NS}>`
+      + (fmts.length ? `<numFmts count="${fmts.length}">${fmts.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${xe(f)}"/>`).join('')}</numFmts>` : '')
+      + `<fonts count="${fonts.list.length}">${fonts.list.map(f => f ? `<font>${f.bold ? '<b/>' : ''}<sz val="${f.size}"/>${f.color ? `<color rgb="${f.color}"/>` : ''}<name val="${f.name}"/></font>` : '<font><sz val="11"/><name val="Calibri"/></font>').join('')}</fonts>`
+      + `<fills count="${fills.list.length}">${fills.list.map(f => !f ? '<fill><patternFill patternType="none"/></fill>' : f === 'gray125' ? '<fill><patternFill patternType="gray125"/></fill>' : `<fill><patternFill patternType="solid"><fgColor rgb="${f}"/></patternFill></fill>`).join('')}</fills>`
+      + `<borders count="${borders.list.length}">${borders.list.map(b => `<border>${side('left', b.left)}${side('right', b.right)}${side('top', b.top)}${side('bottom', b.bottom)}<diagonal/></border>`).join('')}</borders>`
+      + '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
+      + `<cellXfs count="${xfs.list.length}">${xfs.list.map(x => `<xf numFmtId="${x.nf}" fontId="${x.font}" fillId="${x.fill}" borderId="${x.border}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${x.align ? ` applyAlignment="1"><alignment horizontal="center" vertical="center"${x.align === 2 ? ' wrapText="1"' : ''}/></xf>` : '/>'}`).join('')}</cellXfs>`
+      + '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships';
+    const CT = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
+    const P = 'http://schemas.openxmlformats.org/package/2006/';
+    return zip([
+      ['[Content_Types].xml', XML + `<Types xmlns="${P}content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${CT}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${CT}styles+xml"/>${sheets.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="${CT}worksheet+xml"/>`).join('')}</Types>`],
+      ['_rels/.rels', XML + `<Relationships xmlns="${P}relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+      ['xl/workbook.xml', XML + `<workbook ${NS} xmlns:r="${R}"><sheets>${sheets.map((s, i) => `<sheet name="${xe(s.title)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets><calcPr fullCalcOnLoad="1"/></workbook>`],
+      ['xl/_rels/workbook.xml.rels', XML + `<Relationships xmlns="${P}relationships">${sheets.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${sheets.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+      ['xl/styles.xml', styles],
+      ...sheetXml.map((x, i) => [`xl/worksheets/sheet${i + 1}.xml`, x]),
+    ]);
+  }
+
+  // ---------- 서류 규칙 ----------
+  const ORDER_RE = /DC[A-Z]{1,3}-\d{3,4}/g;
+  const ordersIn = s => [...new Set(String(s || '').toUpperCase().match(ORDER_RE) || [])];
+  // 번들 품목이 아닌 것(3YD- 야드 등)은 1개 = 1 UNIT, 번들 문구도 적지 않는다 (SR 실서류와 같게)
+  const BUNDLE_RE = /^(FQ|F8|2S|1S|3S|10|5)-/i;
+  const bundles = kind => !BUNDLE_RE.test(kind) ? 1 : /^(5|1S)-/i.test(kind) ? 12 : 4;
+  const SIZE_ORDER = ['5', '10', '2S', 'FQ', 'F8'];
+  const sizeRank = kind => { const i = SIZE_ORDER.indexOf(kind.toUpperCase().split('-')[0].replace('.', '')); return i < 0 ? SIZE_ORDER.length : i; };
+  const andoverItem = o => o.startsWith('DCUD') ? 'CM20 60X60 44/45"' : 'CD20 60X60 44/45"';
+  const rileyItem = o => o.startsWith('DCUD') ? 'CM20S 60X60 44/45"' : 'CD20S 60X60 44/45"';
+  const safeTitle = t => (String(t).replace(/[\\/*?:\[\]]/g, '-').trim() || 'SHEET').slice(0, 31);
+  const sum = a => a.reduce((s, n) => s + n, 0);
+
+  // 같은 카턴이 두 품목에 걸치면 도너를 가려 받는 쪽은 빈 줄(carry)로 옮긴다
+  function donorOf(cats, ct, keys) {
+    let best = null, dist = null;
+    for (const k of keys) {
+      const others = cats[k].rows.filter(r => r.ct !== ct).map(r => r.ct);
+      if (!others.length) continue;
+      const d = ct - Math.max(...others);
+      if (d > 0 && (dist === null || d < dist)) { best = k; dist = d; }
+    }
+    if (best === null && keys.every(k => cats[k].rows.every(r => r.ct === ct))) return keys[0];
+    if (best === null) {
+      const tail = keys.filter(k => cats[k].rows.length && cats[k].rows.at(-1).ct === ct);
+      if (tail.length && keys.some(k => !tail.includes(k))) return tail[0];
+    }
+    return best;
+  }
+  function shareCartons(cats, warnings) {
+    const owner = new Map();
+    cats.forEach((c, k) => c.rows.forEach(r => (owner.get(r.ct) || owner.set(r.ct, []).get(r.ct)).push(k)));
+    for (const [ct, keys] of owner) {
+      if (keys.length < 2) continue;
+      const donor = donorOf(cats, ct, keys);
+      if (donor === null) { warnings.push(`카턴 #${ct} 가 여러 품목에 겹칩니다 - 어느 박스인지 확인하세요.`); continue; }
+      const d = cats[donor];
+      d.rows.forEach(r => { if (r.ct === ct) r.mix = true; });
+      d.receivers = [];
+      for (const k of keys) {
+        if (k === donor) continue;
+        const hit = cats[k].rows.find(r => r.ct === ct);
+        if (!hit) continue;
+        cats[k].rows = cats[k].rows.filter(r => r.ct !== ct);
+        cats[k].carry = (cats[k].carry || 0) + hit.units;
+        d.receivers.push(k);
+      }
+    }
+  }
+  function orderCats(cats, base) {
+    const received = new Set(base.flatMap(k => cats[k].receivers || [])), out = [], placed = new Set();
+    for (const k of base) {
+      if (placed.has(k) || received.has(k)) continue;
+      out.push(k); placed.add(k);
+      const queue = [...(cats[k].receivers || [])];
+      while (queue.length) { const n = queue.shift(); if (placed.has(n)) continue; out.push(n); placed.add(n); queue.unshift(...(cats[n].receivers || [])); }
+    }
+    base.forEach(k => { if (!placed.has(k)) { out.push(k); placed.add(k); } });
+    return out;
+  }
+
+  // 한 품목(오더+종류)씩 묶는다
+  function byKind(lines) {
+    const map = new Map();
+    for (const x of lines) { const k = x.order + '|' + x.kind; (map.get(k) || map.set(k, {order:x.order, kind:x.kind, lines:[]}).get(k)).lines.push(x); }
+    return [...map.values()];
+  }
+
+  function head(sh, st, invoices, pos, items, names) {
+    sh.cell(2, 2, 'DETAILED PACKING LIST', {border:{bottom:1}});
+    sh.merge(2, 2, 2, 5);
+    for (const c of [3, 4, 5]) sh.cell(2, c, null, {border:{bottom:1}});
+    sh.heights[2] = st.height;
+    sh.cell(3, 2, 'INVOICE NO', {fill:st.head}); sh.cell(3, 3, 'PO', {fill:st.head});
+    sh.cell(3, 4, 'ITEM', {fill:st.head}); sh.merge(3, 4, 3, 5); sh.cell(3, 5, null, {fill:st.head});
+    sh.heights[3] = st.height;
+    invoices.forEach((inv, i) => {
+      const r = 4 + i;
+      sh.cell(r, 2, names[i] ? `${inv}\n(${names[i]})` : inv, {wrap:true});
+      sh.cell(r, 3, pos[i], {nf:st.poFormat});
+      sh.cell(r, 4, items[i], {wrap:true}); sh.merge(r, 4, r, 5); sh.cell(r, 5, null);
+      sh.heights[r] = st.valueHeight;
+    });
+  }
+  function tableHead(sh, st, row) {
+    [[2, 'C/T'], [3, 'CATEGORY'], [4, 'UNITS'], [5, 'TOTAL']].forEach(([c, t]) => sh.cell(row, c, t, {fill:st.head}));
+    sh.heights[row] = st.height;
+  }
+  const unitFmt = st => `#,##0" ${st.unit}"`;
+  function total(sh, st, row, first, cartons, units) {
+    sh.cell(row, 2, 'T   O   T   A   L', {fill:st.totalFill});
+    sh.cell(row, 3, null, {fill:st.totalFill});
+    sh.merge(row, 2, row, 3);
+    const count = `COUNT(B${first}:B${row - 1})`;
+    sh.cell(row, 4, null, {fill:st.totalFill});
+    sh.formula(row, 4, st.countText ? `${count}&" C/T"` : count, st.countText ? `${cartons} C/T` : cartons, st.countText ? '#,##0\\ "C/T"' : '#,##0" C/T"');
+    sh.cell(row, 5, null, {fill:st.totalFill});
+    sh.formula(row, 5, `SUM(D${first}:D${row - 1})`, units, unitFmt(st));
+    sh.heights[row] = st.height;
+  }
+  function style(buyer) {
+    return buyer === 'riley'
+      ? {buyer, head:HEAD, widths:{A:4, B:63.9, C:68, D:29.4, E:46.3, F:9.1}, height:31.5, valueHeight:31.5, defaultHeight:31.5, poFormat:null, totalFill:null, countText:true, unit:'EA'}
+      : {buyer, head:HEAD, widths:{A:1.3, B:50.5, C:68, D:29.4, E:50.7, F:9.1}, height:30, valueHeight:60, defaultHeight:null, poFormat:'@', totalFill:TOTAL, countText:false, unit:'UNITS'};
+  }
+  function newSheet(title, st) { const sh = Sheet(safeTitle(title)); sh.widths = st.widths; sh.defaultHeight = st.defaultHeight; return sh; }
+  const span = (top, bottom) => ({left:1, right:1, top:top ? 1 : 0, bottom:bottom ? 1 : 0});
+
+  // ---------- 40FT ----------
+  function container(job, warnings) {
+    const riley = job.buyer === 'riley', st = style(job.buyer);
+    const groups = byKind(job.lines);
+    const cats = groups.map(grp => {
+      const per = riley ? 1 : bundles(grp.kind);
+      const rows = [];
+      [...grp.lines].sort((a, b) => a.s - b.s).forEach(x => {
+        if (x.ea % per) warnings.push(`${grp.kind} #${x.s}: ${x.ea} EA 가 번들(${per})로 나눠지지 않습니다.`);
+        for (let c = x.s; c <= x.e; c++) rows.push({ct:c, units:Math.round(x.ea / per), mix:x.mix});
+      });
+      const label = riley ? grp.kind.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase() : per > 1 ? `${grp.kind.toUpperCase()}\n(${per} BUNDLES / 1 UNIT)` : grp.kind.toUpperCase();
+      return {label, rows, order:grp.order, kind:grp.kind, carry:0, receivers:[]};
+    });
+    shareCartons(cats, warnings);
+    const base = cats.map((_, i) => i);
+    if (!riley && job.orders.length < 2) base.sort((a, b) => sizeRank(cats[a].kind) - sizeRank(cats[b].kind) || a - b);
+    const keys = orderCats(cats, base);
+
+    const orders = job.orders;
+    const pos = orders.map(o => job.info[o]?.po || '');
+    const names = orders.map(o => riley ? '' : (job.info[o]?.name || '').toUpperCase());
+    const items = orders.map(riley ? rileyItem : andoverItem);
+    const title = orders.length > 1 ? orders.join(', ') : riley ? orders[0] : `${orders[0]} (번들 묶음)`;
+    const sh = newSheet(title, st);
+    // 라일리는 PO 하나를 세로 병합, 앤도버는 줄마다 적는다
+    const rileyPo = [...new Set(pos.filter(Boolean))].join(', ');
+    head(sh, st, orders, riley ? orders.map((_, i) => i ? null : rileyPo) : pos, items, names);
+    if (riley && orders.length > 1) sh.merge(4, 3, 3 + orders.length, 3);
+
+    const headerRow = 5 + orders.length, first = headerRow + 1;
+    tableHead(sh, st, headerRow);
+    let row = first, units = 0;
+    const cartons = new Set(), info = {};
+    for (const k of keys) {
+      const cat = cats[k], start = row;
+      const entries = cat.carry ? [{ct:null, units:cat.carry, mix:false}, ...cat.rows] : cat.rows;
+      let blank = null;
+      entries.forEach((e, i) => {
+        const sp = span(i === 0, i === entries.length - 1), placeholder = e.ct === null;
+        if (placeholder) blank = row;
+        sh.cell(row, 2, e.ct, {border:placeholder ? sp : THIN});
+        sh.cell(row, 3, i === 0 ? cat.label : null, {border:sp, wrap:i === 0 && cat.label.includes('\n')});
+        sh.cell(row, 4, e.units);
+        sh.cell(row, 5, null);
+        if (e.mix) sh.cell(row, 6, 'MIX', {font:MIXFONT, fill:YELLOW});
+        else if (placeholder) sh.cell(row, 6, null, {border:sp});
+        sh.heights[row] = st.height;
+        units += e.units; if (!placeholder) cartons.add(e.ct);
+        row++;
+      });
+      const end = row - 1;
+      if (end < start) continue;
+      if (end > start) sh.merge(start, 3, end, 3);
+      sh.formula(end, 5, start === end ? `SUM(D${start})` : `SUM(D${start}:D${end})`, sum(entries.map(e => e.units)), unitFmt(st));
+      info[k] = {end, blank};
+    }
+    for (const k of keys) {
+      const donor = info[k];
+      if (!donor || !cats[k].receivers.length) continue;
+      let last = donor.end;
+      for (const p of cats[k].receivers.map(r => info[r]?.blank).filter(Boolean).sort((a, b) => a - b)) { if (p !== last + 1) break; last = p; }
+      if (last > donor.end) { sh.merge(donor.end, 2, last, 2); sh.merge(donor.end, 6, last, 6); }
+    }
+    total(sh, st, row, first, cartons.size, units);
+    return {sheet:sh, cartons:cartons.size, units};
+  }
+
+  // ---------- 드롭십 ----------
+  function dropship(job, warnings) {
+    const riley = job.buyer === 'riley', st = style(job.buyer);
+    let lines = [];
+    byKind(job.lines).forEach((grp, cat) => {
+      const per = riley ? 1 : bundles(grp.kind);
+      const label = riley || per === 1 ? grp.kind.toUpperCase() : `${grp.kind.toUpperCase()}\n(${per} BUNDLES / 1 UNIT)`;
+      [...grp.lines].sort((a, b) => a.s - b.s).forEach(x => {
+        if (x.ea % per) warnings.push(`${grp.kind} #${x.s}: ${x.ea} EA 가 번들(${per})로 나눠지지 않습니다.`);
+        for (let c = x.s; c <= x.e; c++) lines.push({cat, label, ct:c, units:Math.round(x.ea / per)});
+      });
+    });
+    const seen = new Map();
+    lines.forEach((l, i) => { if (!seen.has(l.ct)) seen.set(l.ct, i); });
+    lines = lines.map((l, i) => [l, i]).sort((a, b) => seen.get(a[0].ct) - seen.get(b[0].ct) || a[1] - b[1]).map(x => x[0]);
+
+    const orders = job.orders;
+    // 앞자리가 0 인 PO(000123)는 글자 그대로 둬야 0 이 안 사라진다
+    const raw = orders.map(o => job.info[o]?.po || '');
+    const pos = raw.map(p => /^[1-9]\d*$/.test(p) ? +p : p || null);
+    const names = orders.map(o => riley ? '' : (job.info[o]?.name || '').toUpperCase());
+    const title = orders.reduce((a, o, i) => { const m = o.match(/^([A-Z]+-)(.*)$/), p = orders[i - 1]?.match(/^([A-Z]+-)/); return a.concat(m && p && p[1] === m[1] ? m[2] : o); }, []).join(', ');
+    const sh = newSheet(title.length > 31 && orders.length > 1 ? `${orders[0]} 외 ${orders.length - 1}건` : title, st);
+    head(sh, st, orders, pos, orders.map(riley ? rileyItem : andoverItem), names);
+    for (let i = 0; i < orders.length;) {
+      let j = i;
+      while (j + 1 < orders.length && raw[i] && raw[j + 1] === raw[i]) j++;
+      if (j > i) sh.merge(4 + i, 3, 4 + j, 3);
+      i = j + 1;
+    }
+    const headerRow = 5 + orders.length, first = headerRow + 1;
+    tableHead(sh, st, headerRow);
+    const runs = same => { const out = []; for (let i = 0; i < lines.length;) { let j = i; while (j + 1 < lines.length && same(lines[i], lines[j + 1])) j++; out.push([i, j]); i = j + 1; } return out; };
+    const catRuns = runs((a, b) => a.cat === b.cat), ctRuns = runs((a, b) => a.ct === b.ct);
+    const starts = new Set(ctRuns.map(r => r[0]));
+    lines.forEach((l, k) => {
+      const r = first + k;
+      sh.cell(r, 2, starts.has(k) ? l.ct : null); sh.cell(r, 3, null); sh.cell(r, 4, l.units); sh.cell(r, 5, null);
+      sh.heights[r] = st.height;
+    });
+    for (const [a, b] of catRuns) {
+      const ra = first + a, rb = first + b;
+      sh.cell(ra, 3, lines[a].label, {wrap:lines[a].label.includes('\n')});
+      if (rb > ra) sh.merge(ra, 3, rb, 3);
+      sh.formula(rb, 5, ra === rb ? `SUM(D${ra})` : `SUM(D${ra}:D${rb})`, sum(lines.slice(a, b + 1).map(l => l.units)), unitFmt(st));
+    }
+    for (const [a, b] of ctRuns) {
+      const ra = first + a, rb = first + b;
+      if (rb > ra) sh.merge(ra, 2, rb, 2);
+      if (new Set(lines.slice(a, b + 1).map(l => l.cat)).size > 1) {
+        sh.cell(ra, 6, 'MIX', {font:MIXFONT, fill:YELLOW});
+        for (let x = ra + 1; x <= rb; x++) sh.cell(x, 6, null);
+        if (rb > ra) sh.merge(ra, 6, rb, 6);
+      }
+    }
+    const units = sum(lines.map(l => l.units));
+    total(sh, st, first + lines.length, first, ctRuns.length, units);
+    sh.fit = {height:1};
+    return {sheet:sh, cartons:ctRuns.length, units};
+  }
+
+  // ---------- 같은 서류를 그림으로 (카톡·PDF). 엑셀에 넣은 칸 그대로 A4 에 그린다 ----------
+  const shown = x => {
+    if (x.v === null || x.v === '') return '';
+    const unit = typeof x.v === 'number' && /"([^"]*)"/.exec(x.s.nf || '');
+    return unit ? x.v.toLocaleString('en-US') + unit[1] : String(x.v);
+  };
+  function draw(sheet) {
+    const W = 1654, H = 2339, M = 70;
+    const cols = ['A', 'B', 'C', 'D', 'E', 'F'].map(k => (sheet.widths[k] || 8.43) * 7 + 5);
+    const xs = cols.reduce((a, w) => a.concat(a.at(-1) + w), [0]);
+    const last = Math.max(...[...sheet.cells.values()].map(x => x.r));
+    // 두 줄 칸(품목+번들)이 한 행뿐이면 그림에서는 행을 키워 글자가 작아지지 않게
+    const tallRows = new Set();
+    for (const x of sheet.cells.values()) if (typeof x.v === 'string' && x.v.includes('\n') && !sheet.merges.some(m => m.startsWith(String.fromCharCode(64 + x.c) + x.r + ':') && +m.split(':')[1].slice(1) > x.r)) tallRows.add(x.r);
+    const rowH = r => Math.max(sheet.heights[r] || sheet.defaultHeight || 15, tallRows.has(r) ? 52 : 0) * 4 / 3;
+    let header = 1;
+    for (const x of sheet.cells.values()) if (x.v === 'CATEGORY') header = x.r;
+    const range = (a, b) => Array.from({length:Math.max(0, b - a + 1)}, (_, i) => a + i);
+    const tall = list => list.reduce((s, r) => s + rowH(r), 0);
+    // A 열은 여백뿐이라 그림에서는 B 열부터
+    const wide = (W - 2 * M) / (xs[6] - xs[1]);
+    let scale = Math.min(wide, (H - 2 * M) / tall(range(2, last))), pages = [range(2, last)];
+    if (scale < wide * 0.72) {                       // 한 장에 넣으면 너무 작다 -> 나눠 그리고 표 머리를 되풀이
+      scale = wide; pages = [];
+      let page = [];
+      for (const r of range(2, last)) {
+        if (page.length && (tall(page) + rowH(r)) * scale > H - 2 * M - 60) { pages.push(page); page = r > header ? [header] : []; }
+        page.push(r);
+      }
+      pages.push(page);
+    }
+    const merged = new Map(), covered = new Set();
+    for (const m of sheet.merges) {
+      const [, c1, r1, c2, r2] = /([A-Z])(\d+):([A-Z])(\d+)/.exec(m);
+      const box = {c1:c1.charCodeAt(0) - 64, r1:+r1, c2:c2.charCodeAt(0) - 64, r2:+r2};
+      for (let r = box.r1; r <= box.r2; r++) for (let c = box.c1; c <= box.c2; c++) covered.add(r + ',' + c);
+      merged.set(box.r1 + ',' + box.c1, box);
+    }
+    const color = argb => '#' + argb.slice(2);
+    return pages.map((rows, p) => {
+      const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+      const g = canvas.getContext('2d');
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      const left = (W - (xs[6] - xs[1]) * scale) / 2, X = c => left + (xs[c - 1] - xs[1]) * scale;
+      const Y = new Map(); let y = M;
+      for (const r of rows) { Y.set(r, y); y += rowH(r) * scale; }
+      const areas = [...merged.values()];
+      for (const x of sheet.cells.values()) if (!covered.has(x.r + ',' + x.c)) areas.push({c1:x.c, r1:x.r, c2:x.c, r2:x.r});
+      for (const a of areas) {
+        const seen = rows.filter(r => r >= a.r1 && r <= a.r2);
+        const x = sheet.cells.get(a.r1 + ',' + a.c1);
+        if (!seen.length || !x || a.c1 < 2) continue;
+        const l = X(a.c1), t = Y.get(seen[0]), w = X(a.c2 + 1) - l, h = tall(seen) * scale;
+        if (x.s.fill) { g.fillStyle = color(x.s.fill); g.fillRect(l, t, w, h); }
+        const text = shown(x);
+        if (!text) continue;
+        const font = x.s.font || {size:11, name:'Calibri'}, lines = text.split('\n');
+        let px = font.size * 4 / 3 * scale;
+        const set = () => { g.font = `${font.bold ? 'bold ' : ''}${px}px '${font.name}', 'Noto Sans KR', sans-serif`; };
+        set();
+        const room = Math.max(...lines.map(s => g.measureText(s).width));
+        const fit = Math.min(1, (w - 12) / room, (h - 4) / (lines.length * px * 1.2));   // 넘치면 줄여서 다 보이게
+        if (fit < 1) { px *= fit; set(); }
+        g.fillStyle = font.color ? color(font.color) : '#000'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        lines.forEach((s, i) => g.fillText(s, l + w / 2, t + h / 2 + (i - (lines.length - 1) / 2) * px * 1.2));
+      }
+      // 테두리: 병합 칸 안쪽 선은 긋지 않는다
+      g.strokeStyle = '#000'; g.lineWidth = 2;
+      const line = (a, b, c, d) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); };
+      const inside = (r1, c1, r2, c2) => [...merged.values()].some(m => r1 >= m.r1 && r2 <= m.r2 && c1 >= m.c1 && c2 <= m.c2);
+      for (const x of sheet.cells.values()) {
+        const b = x.s.border;
+        if (!b || !Y.has(x.r) || x.c < 2) continue;
+        const l = X(x.c), r = X(x.c + 1), t = Y.get(x.r), d = t + rowH(x.r) * scale;
+        if (b.top && !inside(x.r - 1, x.c, x.r, x.c)) line(l, t, r, t);
+        if (b.bottom && !inside(x.r, x.c, x.r + 1, x.c)) line(l, d, r, d);
+        if (b.left && !inside(x.r, x.c - 1, x.r, x.c)) line(l, t, l, d);
+        if (b.right && !inside(x.r, x.c, x.r, x.c + 1)) line(r, t, r, d);
+      }
+      if (pages.length > 1) {
+        if (p < pages.length - 1) line(X(2), y, X(6), y);    // 장이 끊기는 곳은 표를 닫는다
+        g.fillStyle = '#000'; g.font = 'bold 32px sans-serif'; g.textAlign = 'center';
+        g.fillText(`${p + 1} / ${pages.length}`, W / 2, H - M / 2);
+      }
+      return canvas;
+    });
+  }
+
+  // 작업 여러 건 -> 엑셀 1개 (본사 변환용)
+  function book(jobs) {
+    const sheets = [], warnings = [], used = new Set();
+    for (const job of jobs) {
+      const made = make(job), sh = made.sheet;
+      for (let n = 2, base = sh.title; used.has(sh.title.toUpperCase()); n++) sh.title = `${base.slice(0, 27)} (${n})`;
+      used.add(sh.title.toUpperCase()); sheets.push(sh);
+      warnings.push(...made.warnings.map(w => `${sh.title}: ${w}`));
+    }
+    return {bytes:xlsx(sheets), warnings};
+  }
+
+  // job = {buyer:'andover'|'riley', drop, orders:[…], info:{오더:{po,name}}, lines:[{order, kind, s, e, ea, mix}]}
+  function make(job) {
+    const warnings = [];
+    if (job.buyer !== 'andover' && job.buyer !== 'riley') throw new Error('PACKING LIST 는 앤도버·라일리만 만듭니다.');
+    if (!job.lines.length) throw new Error('입력한 카턴이 없습니다.');
+    for (const x of job.lines) if (!(x.s > 0 && x.e >= x.s && x.e - x.s < 3000 && x.ea > 0)) throw new Error(`${x.kind}: 카턴 번호 #${x.s}~#${x.e} 또는 수량을 확인하세요.`);
+    if (!job.orders.length) { job = {...job, orders:['(오더번호 없음)']}; warnings.push('오더번호가 없습니다.'); }
+    const missing = job.orders.filter(o => !job.info[o]?.po);
+    if (missing.length) warnings.push(`PO NO 가 비어 있습니다: ${missing.join(', ')}`);
+    if (job.buyer === 'riley') warnings.push('라일리 ITEM 은 오더번호로 정했습니다 (광폭 57/58" 이면 직접 고치세요).');
+    if (job.buyer === 'andover') for (const k of new Set(job.lines.map(x => x.kind)))
+      if (!BUNDLE_RE.test(k)) warnings.push(`${k}: 번들 품목이 아니라 1개 = 1 UNIT 으로 적었습니다. 확인하세요.`);
+    const out = (job.drop ? dropship : container)(job, warnings);
+    return {bytes:xlsx([out.sheet]), sheet:out.sheet, cartons:out.cartons, units:out.units, warnings};
+  }
+
+  g.Packing = {zip, make, book, ordersIn, draw};
+})(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+const B64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); };
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+function pdf() {
+  const draw = 'BT /F1 28 Tf 60 760 Td (SHARE TEST) Tj ET';
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Count 1 /Kids [3 0 R] >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    `<< /Length ${draw.length} >>\nstream\n${draw}\nendstream`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'];
+  let out = '%PDF-1.4\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  return out + `xref\n0 6\n0000000000 65535 f \n` + offs.map(o => String(o).padStart(10, '0') + ' 00000 n \n').join('') + `trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+}
+(async () => {
+  const made = Packing.make({type:'precut-packing', buyer:'andover', drop:false, orders:['TEST-1'], info:{'TEST-1':{po:'000000', name:'SAMPLE'}}, date:'1/1', dest:'TEST',
+    lines:[{order:'TEST-1', kind:'5-SAMPLE-42', s:5001, e:5003, ea:12, mix:false}]});
+  const csv = new File(['﻿품목,수량\r\n시험,12\r\n'], '시험.csv', {type:'text/csv'});
+  const doc = new File([pdf()], '시험.pdf', {type:'application/pdf'});
+  // 엑셀을 속에 담은 HTML: 받은 PC 에서 열고 버튼을 누르면 진짜 엑셀이 나온다
+  const html = new File([`<!doctype html><meta charset="utf-8"><title>PACKING LIST</title><body style="font:20px sans-serif;padding:40px"><h2>PRECUT PACKING LIST (시험)</h2><a download="PRECUT PACKING LIST.xlsx" href="data:${XLSX};base64,${B64(made.bytes)}" style="display:inline-block;padding:18px 30px;background:#14213d;color:#fff;border-radius:10px;text-decoration:none">엑셀 받기</a>`], '시험_엑셀받기.html', {type:'text/html'});
+  const canvas = document.createElement('canvas'); canvas.width = 600; canvas.height = 300;
+  const g = canvas.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 600, 300); g.fillStyle = '#000'; g.font = '700 48px sans-serif'; g.fillText('SHARE TEST', 150, 160);
+  const png = new File([await new Promise(done => canvas.toBlob(done, 'image/png'))], '시험.png', {type:'image/png'});
+  const xlsx = new File([made.bytes], '시험.xlsx', {type:XLSX});
+  const tests = [['1. PDF', [doc]], ['2. 엑셀 받기 HTML', [html]], ['3. PDF + HTML 함께', [doc, html]], ['4. CSV (엑셀에서 열림)', [csv]], ['5. PDF + CSV 함께', [doc, csv]], ['6. 그림', [png]], ['7. 엑셀 그대로', [xlsx]]];
+  const list = document.getElementById('list'); list.textContent = '';
+  tests.forEach(([name, files]) => {
+    const b = document.createElement('button'), r = document.createElement('p'); b.textContent = name; list.append(b, r);
+    b.onclick = async () => {
+      if (!navigator.canShare?.({files})) return r.textContent = '✕ 이 휴대폰은 바로 보내기를 받지 않습니다';
+      try { await navigator.share({files}); r.textContent = '공유 창에서 넘겼습니다. 카톡에 도착했는지 확인하세요.'; }
+      catch (e) { r.textContent = `✕ ${e.name}: ${e.message}`; }
+    };
+  });
+  document.getElementById('ver').textContent = (navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' ');
+})().catch(e => document.getElementById('list').textContent = '오류: ' + e.message);
+</script></body></html>
