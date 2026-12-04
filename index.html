@@ -497,8 +497,9 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
       pages.push(canvas); c = canvas.getContext('2d');
       c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
       y = 96;
-      wrap([data.buyer, data.orders, data.collection].filter(Boolean).join('   '), 46, W - 140).forEach(l => { text(l, 70, y, 46); y += 60; });
-      if (data.po) wrap('PO #' + data.po, 40, W - 140).forEach(l => { text(l, 70, y, 40); y += 52; });
+      wrap([data.buyer, data.orders].filter(Boolean).join('   '), 46, W - 140).forEach(l => { text(l, 70, y, 46); y += 60; });
+      const second = [data.po ? 'PO #' + data.po : '', data.collection].filter(Boolean).join('      ');   // PO# 오른쪽에 컬렉션명
+      if (second) wrap(second, 40, W - 140).forEach(l => { text(l, 70, y, 40); y += 52; });
       rule(60, y - 22, W - 60, 4); y += 24;
       // 왼쪽: 날짜와 총 박스 (첫 장은 크게)
       text(data.date || '', 70, y + 50, 64, {color: RED});
@@ -523,11 +524,12 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     data.blocks.forEach((b, i) => {
       if (data.compact) {                       // 드롭십: 품목 한 줄에 이름 · 박스번호 · 수량
         const lines = b.lines || [null], newHead = b.head && b.head !== head;
-        if (y + lines.length * 58 + (newHead ? 58 : 0) > H - 130) { page(); head = null; }
+        const tall = b.code ? 32 : 0;
+        if (y + lines.length * 58 + tall + (newHead ? 58 : 0) > H - 130) { page(); head = null; }
         if (b.head && b.head !== head) { text(b.head, 360, y + 36, 34, {max: W - 420}); y += 56; head = b.head; }
         lines.forEach((x, k) => {
           if (y + 58 > H - 130) { page(); head = null; }
-          if (!k) text(b.name, 380, y + 42, 38, {max: 215});
+          if (!k) { text(b.name, 380, y + 42, 38, {max: 215}); if (b.code && String(b.name).toUpperCase().replace(/\s+/g, '').replace('1YDS', '1YD') !== String(b.code).toUpperCase().replace(/\s+/g, '')) text(b.code, 380, y + 74, 26, {color: '#333', max: 232}); }
           text('#' + x.s + (x.e > x.s ? ' ∫ ' + x.e : ''), 620, y + 42, 38, {max: 250});
           text(num(x.ea), 1000, y + 42, 38, {align: 'right'}); text('EA', 1012, y + 42, 32);
           if (x.j || x.mix) text(x.j ? '합포' : 'MIX', 1140, y + 42, 28, {color: RED, align: 'center'});
@@ -535,6 +537,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
           for (let n = x.s; b.lines && n <= x.e && n - x.s < 3000; n++) if (!seen.has(n)) { seen.add(n); tally(1); }
           y += 58;
         });
+        if (lines.length === 1) y += tall;
         rule(360, y + 2, W - 60, 1, '#999'); y += 8;
         return;
       }
@@ -544,9 +547,19 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
       if (b.head && b.head !== head) { text(b.head, 380, y + 40, 36, {max: W - 450}); y += 60; head = b.head; }
       let top = y, first = true, counted = false;     // 빨간 박스 수는 원본처럼 품목당 한 번
       const label = () => {
+        // 품목명이 곧 아이템 넘버인 것(1yds-…, Header …)은 한 번만, 줄을 바꿔 크게
+        const norm = v => String(v || '').toUpperCase().replace(/\s+/g, '').replace('1YDS', '1YD');
+        if (b.code && norm(b.name) === norm(b.code)) {
+          let ly = top + 36;
+          wrap(String(b.code).replace(/-/g, '- '), 32, 238).map(l => l.replace(/- /g, '-')).forEach(l => { ly += 40; text(l, 380, ly, 32, {max: 232}); });
+          if (!first) text('(이어서)', 390, ly + 38, 26, {bold: false});
+          return;
+        }
         text(b.name, 380, top + 74, 40, {max: 215});
         if (b.bpu > 1) text(`(${b.bpu}개)`, 390, top + 118, 32);
-        if (!first) text('(이어서)', 390, top + (b.bpu > 1 ? 156 : 116), 26, {bold: false});
+        let low = top + (b.bpu > 1 ? 118 : 74);
+        if (b.code) wrap(String(b.code).replace(/-/g, '- '), 28, 215).map(l => l.replace(/- /g, '-')).forEach(l => { low += 38; text(l, 380, low, 28, {color: '#333', max: 232}); });
+        if (!first) text('(이어서)', 390, low + 38, 26, {bold: false});
       };
       label();
       list.forEach(r => {
@@ -576,7 +589,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
         }
         y += heightOf(r);
       });
-      if (first) y = Math.max(y, top + (b.bpu > 1 ? 124 : 84), data.compact ? 0 : top + 150);
+      if (first) y = Math.max(y, top + (b.bpu > 1 ? 124 : 84) + (b.code ? 56 : 0), top + 150);
       rule(360, y + 14, W - 60, 2); y += 40;
     });
     pages.forEach((canvas, n) => {                     // 장수는 아래 가운데 빨간 글씨
@@ -1397,9 +1410,9 @@ function sheetData() {
   const blocks = job.items.map((it, i) => {
     const joined = new Set((it.rows || []).filter(r => r.j).map(r => +r.s));
     const order = job.order || it.order;
-    const head = job.orders ? [order, infoOf(order).name, infoOf(order).po ? 'PO #' + infoOf(order).po : ''].filter(Boolean).join('   ')
+    const head = job.orders ? [order, infoOf(order).po ? 'PO #' + infoOf(order).po : '', infoOf(order).name].filter(Boolean).join('   ')
       : job.drop && job.mode !== 'none' ? it.order : '';
-    return {key:`${i}|${it.order}|${it.kind}`, index:i, order:it.order, head, name:it.name, color:it.color, bpu:it.bpu, plan:job.mode === 'pack' ? it.units * it.bpu : planEA(it),
+    return {key:`${i}|${it.order}|${it.kind}`, index:i, order:it.order, head, code:it.kind, name:it.name, color:it.color, bpu:it.bpu, plan:job.mode === 'pack' ? it.units * it.bpu : planEA(it),
       lines:[...list[i]].sort((a, b) => a.s - b.s).map(x => ({s:x.s, e:x.e, ea:x.ea, mix:!!x.mix, j:x.e === x.s && joined.has(x.s)})), gone:it.gone};
   }).filter(b => b.lines.length);
   const orders = job.orders ? job.orders.join(', ') : job.order || [...new Set(job.items.flatMap(i => i.order.split(/[,\s]+/)))].filter(Boolean).join(', ');
@@ -1516,7 +1529,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-28';
+const VER = '1204-29';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
