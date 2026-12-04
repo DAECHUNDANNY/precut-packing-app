@@ -155,8 +155,6 @@ body.preview #sheets{display:block;background:#777;padding:70px 0 20px;min-heigh
 }
 /* 박스 확인 화면 */
 body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-height:100vh}
-#xshare{display:block;width:calc(100% - 24px);max-width:496px;margin:8px auto;padding:13px;border:0;border-radius:12px;background:#1d6f42;color:#fff;font:800 16px inherit;font-family:inherit}
-#xshare[hidden]{display:none}
 #review{max-width:520px;margin:0 auto;padding:0 12px}
 .rsum{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:8px;margin-top:8px}
 .rsum div{background:#fff;border-radius:14px;padding:8px;text-align:center}.rsum small{display:block;font-size:12px;color:#667}.rsum b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
@@ -534,7 +532,8 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
       if (r.packs.length >= 3) out.push(`계 ${num(r.packs.reduce((a, p) => a + p.ea, 0))}EA`);
       return out;
     }
-    const rowH = r => r.packs.length > 1 ? Math.max(56, splitText(r).length * 42 + 14) : 56;
+    // 구좌가 셋 이상인 줄은 오더번호가 겹치지 않게 칸을 키운다
+    const rowH = r => Math.max(56, String(r.order).split(', ').length * 23 + 8, r.packs.length > 1 ? splitText(r).length * 42 + 14 : 0);
     const END = H - 330;                       // 아래 날짜·C/T 상자 자리
     page();
     groups.forEach(g => {
@@ -853,7 +852,9 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
   // ---------- 서류 규칙 ----------
   const ORDER_RE = /DC[A-Z]{1,3}-\d{3,4}/g;
   const ordersIn = s => [...new Set(String(s || '').toUpperCase().match(ORDER_RE) || [])];
-  const bundles = kind => /^(5|1S)-/i.test(kind) ? 12 : 4;
+  // 번들 품목이 아닌 것(3YD- 야드 등)은 1개 = 1 UNIT, 번들 문구도 적지 않는다 (SR 실서류와 같게)
+  const BUNDLE_RE = /^(FQ|F8|2S|1S|3S|10|5)-/i;
+  const bundles = kind => !BUNDLE_RE.test(kind) ? 1 : /^(5|1S)-/i.test(kind) ? 12 : 4;
   const SIZE_ORDER = ['5', '10', '2S', 'FQ', 'F8'];
   const sizeRank = kind => { const i = SIZE_ORDER.indexOf(kind.toUpperCase().split('-')[0].replace('.', '')); return i < 0 ? SIZE_ORDER.length : i; };
   const andoverItem = o => o.startsWith('DCUD') ? 'CM20 60X60 44/45"' : 'CD20 60X60 44/45"';
@@ -967,7 +968,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
         if (x.ea % per) warnings.push(`${grp.kind} #${x.s}: ${x.ea} EA 가 번들(${per})로 나눠지지 않습니다.`);
         for (let c = x.s; c <= x.e; c++) rows.push({ct:c, units:Math.round(x.ea / per), mix:x.mix});
       });
-      const label = riley ? grp.kind.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase() : `${grp.kind.toUpperCase()}\n(${per} BUNDLES / 1 UNIT)`;
+      const label = riley ? grp.kind.replace(/\s*\([^)]*\)\s*$/, '').trim().toUpperCase() : per > 1 ? `${grp.kind.toUpperCase()}\n(${per} BUNDLES / 1 UNIT)` : grp.kind.toUpperCase();
       return {label, rows, order:grp.order, kind:grp.kind, carry:0, receivers:[]};
     });
     shareCartons(cats, warnings);
@@ -1030,7 +1031,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     let lines = [];
     byKind(job.lines).forEach((grp, cat) => {
       const per = riley ? 1 : bundles(grp.kind);
-      const label = riley ? grp.kind.toUpperCase() : `${grp.kind.toUpperCase()}\n(${per} BUNDLES / 1 UNIT)`;
+      const label = riley || per === 1 ? grp.kind.toUpperCase() : `${grp.kind.toUpperCase()}\n(${per} BUNDLES / 1 UNIT)`;
       [...grp.lines].sort((a, b) => a.s - b.s).forEach(x => {
         if (x.ea % per) warnings.push(`${grp.kind} #${x.s}: ${x.ea} EA 가 번들(${per})로 나눠지지 않습니다.`);
         for (let c = x.s; c <= x.e; c++) lines.push({cat, label, ct:c, units:Math.round(x.ea / per)});
@@ -1196,13 +1197,189 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     if (missing.length) warnings.push(`PO NO 가 비어 있습니다: ${missing.join(', ')}`);
     if (job.buyer === 'riley') warnings.push('라일리 ITEM 은 오더번호로 정했습니다 (광폭 57/58" 이면 직접 고치세요).');
     if (job.buyer === 'andover') for (const k of new Set(job.lines.map(x => x.kind)))
-      if (!/^(FQ|F8|2S|1S|3S|10|5)-/i.test(k)) warnings.push(`${k}: 번들 코드가 아니라 4개 = 1 UNIT 으로 계산했습니다. UNITS 를 확인하세요.`);
+      if (!BUNDLE_RE.test(k)) warnings.push(`${k}: 번들 품목이 아니라 1개 = 1 UNIT 으로 적었습니다. 확인하세요.`);
     const out = (job.drop ? dropship : container)(job, warnings);
     return {bytes:xlsx([out.sheet]), sheet:out.sheet, cartons:out.cartons, units:out.units, warnings};
   }
 
   g.Packing = {make, book, ordersIn, draw};
 })(typeof window !== 'undefined' ? window : globalThis);
+</script>
+<script>
+// 자동 생성 파일 - build.py 가 print.html 에서 뽑는다. 직접 고치지 말 것.
+window.Form = (function () {
+const ctx = {start:'', cols:4, extra:0};
+let summary = [];
+const $ = id => ({value: ctx[id.slice(1)]});
+const who = g => g.label.replace(/ANDOVER|RILEY|MAKOWER( UK)?|앤도버|라일리|마코워|드롭십/gi,'').trim();
+const autoCols = () => 4;
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const tokens = s => String(s||'').toUpperCase().match(/DC[A-Z]{1,3}-\d{3,4}/g) || [];
+const uniq = a => [...new Set(a.filter(Boolean))];
+const dest = s => String(s||'').toUpperCase().replace(/\s+/g,'');
+// ---------- ② 양식 ----------
+const BPU = k => (k==='5'||k==='1S') ? 12 : 4;
+function items(g, rows) {
+  if (g.buyer === 'riley') {
+    const seq = ['5-','10-','RP-','FQ-','1YD','1P','KT','HEADER'];
+    const rank = k => { const i = seq.findIndex(s => k.toUpperCase().startsWith(s)); return i<0?9:i; };
+    return [...rows].sort((a,b)=>rank(a.kind)-rank(b.kind)).map(r => {
+      const k = r.kind.toUpperCase(); let m;
+      const name = k.startsWith('5-')?'5"':k.startsWith('10-')?'10"':k.startsWith('RP-')?'Jelly Roll':(m=k.match(/^FQ-.*-(\d+)$/))?`F.Q(${m[1]})`:k.startsWith('1YD')?'1 yds':k.startsWith('1P')?'Panel':k.startsWith('KT')?'KIT':k.startsWith('HEADER')?'Header':r.kind;
+      return {name, code:r.kind, plan:r.qty, unit:''};
+    });
+  }
+  const sq = ['5','10','2S','FQ','F8','1S','3S'];
+  return rows.map(r => ({r, k:Weekly.andoverKind(r.kind)})).sort((a,b)=>(a.k?sq.indexOf(a.k.size):9)-(b.k?sq.indexOf(b.k.size):9)).map(({r,k}) => {
+    if (!k) return {name:r.kind, code:r.kind, plan:r.qty, unit:''};
+    const name = {'5':'5"','10':'10"','2S':'2S-JR','FQ':'F.Q-'+(k.count||''),'F8':'F.8-'+(k.count||'')}[k.size]||k.size;
+    return {name, code:r.kind, bpu:BPU(k.size), plan:r.qty*BPU(k.size), unit:`${r.qty} UNIT × ${BPU(k.size)}개`};
+  });
+}
+// 오더번호 + 도착지로 맞춘다. 도착지가 안 맞으면 PO 는 비워 둔다(다른 거래처 PO 가 섞이지 않게)
+function meta(g, order, to) {
+  const t = tokens(order), b = g.buyer==='riley' ? 'RILEY' : 'ANDOVER';
+  const all = summary.filter(s => s.buyer===b && t.includes(s.order));
+  const hit = all.filter(s => s.to === dest(to));
+  const split = a => uniq(a.flatMap(x => x.split(', '))).join(', ');
+  return {po:split(hit.map(h=>h.po)), group:split((hit.length?hit:all).map(h=>h.group))};
+}
+const TITLE = {andover:'Andover', makower:'Makower', riley:'Riley', trendfulla:'TrendFulla'};
+// 같은 접두어 오더번호는 뒤를 줄여 쓴다 (AAA-0001, AAA-0002 -> AAA-0001, 0002)
+function shortOrders(text) {
+  let prefix = '';
+  return String(text).split(', ').map(o => { const m = o.match(/^(DC[A-Z]*-)(\d+)$/); if (!m) { prefix = ''; return o; }
+    const out = m[1] === prefix ? m[2] : o; prefix = m[1]; return out; }).join(', ');
+}
+function page(m, p, pages, inner, land) {
+  const f = (k,v,w) => { const n = String(v).length;
+    return `<div class="f"><span>${k}</span><b contenteditable style="font-size:${n>90?9:n>50?10:12}pt">${esc(v)}</b></div>`; };
+  return `<section class="page${land?' land':''}"><div class="hd"><div class="m"><h1>${m.title}<small>${esc(m.sub)}</small></h1>
+    <div class="fs">${f('오더번호',shortOrders(m.order),2.2)}${f(m.drop?'도착지':'컬렉션/디자인',m.group,2)}${f('PO #',m.po,1.8)}${f('작업일','',.6)}${f('작업자','',.6)}</div></div>
+    <div class="ct">총 카턴<b>C/T</b></div></div>
+    <div class="body"><div class="main">${inner}</div></div>
+    <div class="foot"><span>${m.rule}</span><b class="pno">${p} / ${pages} 장</b><span>작성 ______ 확인 ______</span></div></section>`;
+}
+const chunk = (a,n) => Array.from({length:Math.max(1,Math.ceil(a.length/n))},(_,i)=>a.slice(i*n,i*n+n));
+const w = mm => `<span class="w" style="width:${mm}mm"></span>`;
+const pre = (it, i) => { const s = +$('#start').value; return s ? '#' + String(s + i*100).slice(0,-2) : '#'; };
+const num = (it, i, mm) => { const p = pre(it, i); return `${p}${w(p.length>1?mm-5:mm)}`; };
+const planBox = it => it.code ? `<div class="plan" contenteditable>계획 <b>${it.plan.toLocaleString()}</b> EA${it.unit?`<br>${it.unit}`:''}</div>` : '<div class="plan">계획</div>';
+const BLANK = {name:'', code:'', plan:0, unit:''};
+const label = it => `<div class="sz" contenteditable>${esc(it.name)||'&nbsp;'}</div><div class="code" contenteditable>${esc(it.code)}${it.bpu?` · (${it.bpu}개)`:''}</div>`;
+
+// A 카드형(적입 변동형 고정). 용어: 연속 = 같은 수량으로 이어지는 박스, 낱박스 = 수량이 다른 한 박스, 합포 = 다른 품목과 한 박스
+const card = (it, rows, extra='', right=['실제 EA','박스 수']) => { const n = rowCount(it);
+  return `<div class="a" data-id="${esc(it.id||'')}" style="flex:${n} 1 0;max-height:${n*13.5}mm">
+  <div>${label(it)}${planBox(it)}${extra}</div><div class="ls">${rows}</div>
+  <div class="rs">${right.map(t=>`<div>${t}</div>`).join('')}</div></div>`; };
+const mix = '<span class="mx"><u></u>MIX</span>';
+const row = (tag, body, id='') => `<div data-row="${id}"><i>${tag}</i>${body}</div>`;
+const one = (tag, no, id) => row(tag, `${no}${w(22)}<b>EA</b>${mix}`, id);
+const cells = (n, head='') => `<span class="cells">${Array.from({length:n},(_,k)=>`<s>${head[k]||''}</s>`).join('')}</span>`;
+const headNo = (g, i) => String((+$('#start').value || (g==='riley'?1001:5001)) + i*100).slice(0,2);
+const each = (list, off, fn) => list.map((it,j) => fn(it, off+j)).join('');
+const run = (it,i,k) => row('연속', `${num(it,i,14)}<b>~</b>#${w(14)}${w(11)}<b>EA ×</b>${w(9)}<b>박스</b>`, 'run'+k);
+let ADD = {};                                   // 건별로 늘린 줄 수: {품목id: {run, one}}
+let ORDER = [];                                 // 트렌드풀라: 사람이 바꾼 컬러 줄 순서 (합포 때문에 위아래가 바뀐다)
+const added = it => ADD[it.id] || {run:0, one:0};
+const rowCount = it => 3 + added(it).run + added(it).one;
+const times = (n, fn) => Array.from({length:n}, (_,k) => fn(k)).join('');
+const BASE = '연속 = 첫 번호 ~ 끝 번호 · 낱박스 = 수량이 다른 박스 · 합포(또는 낱박스 하나 더)는 셋째 줄, 합포면 MIX ✓';
+
+const VERSIONS = {
+  F: {per:6, rule:BASE, draw:(list, off) => each(list, off, (it,i) => card(it,
+      times(1 + added(it).run, k => run(it,i,k)) + times(1 + added(it).one, k => one('낱박스', num(it,i,22), 'one'+k)) + one('낱박스<br>·합포', num(it,i,22), 'mix0')))},
+};
+
+// 라일리 소량 품목(Header·1yd 등, 계획 60 EA 이하)은 큰 칸 대신 아래 작은 표에 모은다
+const SMALL = 60;
+function smallTable(list, blanks) {
+  const rows = list.concat(Array(blanks).fill(BLANK));
+  return `<div><table class="small"><colgroup><col style="width:33mm"><col style="width:10mm"><col><col><col style="width:9mm"><col><col style="width:9mm"><col><col style="width:9mm"><col style="width:9mm"><col style="width:13mm"><col style="width:9mm"></colgroup>
+    <tr><th rowspan="2">소량 품목</th><th rowspan="2">계획</th><th colspan="3">연속</th><th colspan="2">낱박스 · 합포 ①</th><th colspan="2">낱박스 · 합포 ②</th><th rowspan="2">MIX</th><th rowspan="2">실제<br>EA</th><th rowspan="2">박스</th></tr>
+    <tr><th>첫 #</th><th>끝 #</th><th>EA</th><th>#</th><th>EA</th><th>#</th><th>EA</th></tr>
+    ${rows.map(it=>`<tr data-code="${esc(it.code)}"><td class="nm">${esc(it.code)}</td><td>${it.code?it.plan:''}</td>${'<td></td>'.repeat(10)}</tr>`).join('')}</table></div>`;
+}
+
+// 트렌드풀라: 컬러코드마다 한 줄 + 합포 칸. SR 실적상 컬러당 연속 1 + 낱박스 2 이하, 합포 박스는 컬러 2~7개
+const TF_FIRST = 18, TF_NEXT = 24;
+const tfColor = kind => (String(kind).match(/\d{1,2}-\d{1,2}-\d{2,4}(-\d+)?/) || [''])[0];
+function trendPages(g, order, rows) {
+  const list = rows.map(r => ({code:tfColor(r.kind) || r.kind, name:String(r.kind).split('/')[0], plan:r.qty}))
+    .sort((a,b) => a.code.localeCompare(b.code, 'en', {numeric:true}));
+  const at = r => { const i = ORDER.indexOf(r.code); return i < 0 ? 1e9 : i; };
+  list.sort((a,b) => at(a) - at(b));
+  const extra = +$('#extra').value || 0;
+  const pages = [list.slice(0, TF_FIRST)];
+  for (let i = TF_FIRST; i < list.length; i += TF_NEXT) pages.push(list.slice(i, i + TF_NEXT));
+  const mix = (page, from) => `<div class="tmixes">${[0,1,2,3].map(i => `<table class="tmix" data-x="${from + i}"><tr><th colspan="2">합포 박스 #<span class="mno"></span></th></tr>
+    <tr class="s"><td>컬러 (끝 3자리)</td><td>EA</td></tr>${'<tr class="l"><td></td><td></td></tr>'.repeat(7)}<tr class="t"><td>박스 합계</td><td></td></tr></table>`).join('')}</div>`;
+  const table = (part, size) => `<table class="tf"><colgroup><col style="width:42mm"><col style="width:13mm"><col><col><col style="width:11mm"><col><col style="width:11mm"><col><col style="width:11mm"><col style="width:15mm"></colgroup>
+    <tr><th rowspan="2">컬러코드 · 품명</th><th rowspan="2">계획</th><th colspan="3">연속</th><th colspan="2">낱박스 ①</th><th colspan="2">낱박스 ②</th><th rowspan="2">Total<br>EA</th></tr>
+    <tr><th>첫 #</th><th>끝 #</th><th>EA</th><th>#</th><th>EA</th><th>#</th><th>EA</th></tr>
+    ${part.concat(Array(Math.max(0, size - part.length)).fill(null)).map(r => `<tr class="r" data-code="${r ? esc(r.code) : ''}"><td class="c">${r ? `<b>${esc(r.code)}</b><span>${esc(r.name)}</span>` : ''}</td><td class="pl">${r ? r.plan.toLocaleString() : ''}</td>${'<td></td>'.repeat(8)}</tr>`).join('')}</table>`;
+  const sheets = pages.map((part, i) => i ? table(part, TF_NEXT) : mix(0, 0) + table(part, TF_FIRST));
+  for (let i = 0; i < extra; i++) sheets.push([0,1,2].map(k => mix(0, 4 + i * 12 + k * 4)).join(''));   // 합포가 더 많을 때: 한 장에 12칸
+  const m = meta(g, order, g.dest);
+  const head = {title:'TrendFulla 프리컷 패킹리스트', sub:'', order, group:m.group, po:m.po,
+    rule:'연속 = 같은 수량으로 이어지는 박스 · 낱박스 = 수량이 다른 박스 · 여러 컬러 한 박스 = 합포 칸에만 · Total = 합포까지 합친 수량'};
+  return sheets.map((html, i) => page(head, i + 1, sheets.length, html).replace('<section class="page', '<section class="page trend')).join('');
+}
+function formPages(g, order, rows, ver) {
+  if (g.buyer === 'trendfulla') return trendPages(g, order, rows);
+  const v = VERSIONS[ver], m0 = meta(g, order, g.dest);
+  if (g.buyer==='riley') m0.group = m0.group.replace(/-\d{6}/g,'');
+  const all = items(g, rows);
+  const small = g.buyer==='riley' ? all.filter(it => it.plan <= SMALL && !g.noSmall?.has(it.code)) : [];
+  const list = all.filter(it => !small.includes(it)).concat(Array.from({length:+$('#extra').value}, () => BLANK));
+  const spec = uniq(rows.map(r => r.spec && r.spec.replace(/\s+/g,' '))).join(' / ');
+  const m = {title:`${TITLE[g.buyer]} 프리컷 패킹리스트`, sub:g.drop ? `드롭십 · ${who(g)} · ${g.dest}` : spec, order, group:m0.group, po:m0.po, rule:v.rule};
+  // 줄 추가·입력값이 따라가도록 품목마다 고정 id 를 준다
+  const seen = {};
+  const withId = it => { const code = it.code || '빈칸'; seen[code] = (seen[code] || 0) + 1; return {...it, id:`${order}|${code}|${seen[code]}`}; };
+  const cards = list.map(withId);
+  // 한 장에 카드 5개, 줄 22개까지
+  const pages = [{pg:[], table:null}]; let lines = 0;
+  cards.forEach(it => { let last = pages.at(-1); const n = rowCount(it);
+    if (last.pg.length && (last.pg.length >= v.per || lines + n > 22)) { pages.push(last = {pg:[], table:null}); lines = 0; }
+    last.pg.push(it); lines += n; });
+  if (!small.length) {                          // 마지막 장의 남는 칸은 빈 품목
+    const last = pages.at(-1);
+    while (last.pg.length < v.per) { const b = withId(BLANK); if (lines + rowCount(b) > 22) break; last.pg.push(b); lines += rowCount(b); }
+  } else {
+    // 높이(mm): 카드 한 줄 9.75, 표 머리 12, 표 한 줄 10.5, 쓸 수 있는 높이 248
+    const height = pg => pg.reduce((a,it) => a + rowCount(it)*9.75, 0);
+    chunk(small, 18).forEach(part => {
+      let last = pages.at(-1);
+      if (last.table || height(last.pg) + 12 + part.length*10.5 > 248) pages.push(last = {pg:[], table:null});
+      const room = Math.floor((248 - height(last.pg) - 12) / 10.5) - part.length;
+      last.table = {part, blanks:Math.max(0, Math.min(2, room))};
+    });
+  }
+  let off = 0;
+  return pages.map((p,i) => { const html = (p.pg.length ? v.draw(p.pg, off, g.buyer) : '') + (p.table ? smallTable(p.table.part, p.table.blanks) : ''); off += p.pg.length;
+    return page(m, i+1, pages.length, html); }).join('');
+}
+// 드롭십: 품목 × 카턴 격자. 정수량이라 전량이면 ○ 만
+function dropPages(g) {
+  // 카턴 칸은 손으로 쓸 수 있게 한 장에 4칸(크게) 또는 6칸까지. 박스가 더 많으면 장이 늘어난다
+  const want = +$('#cols').value || autoCols(g), N = want <= 4 ? 4 : 6, sets = Math.ceil(want / N), big = N === 4;
+  const per = big ? 16 : 20, parts = chunk(g.rows, per), start = +$('#start').value || 5001;
+  const orders = uniq(g.rows.flatMap(r => tokens(r.order)));
+  const m = {title: g.buyer === 'trendfulla' ? 'TrendFulla 에어·FEDEX 담기표' : g.blank ? `${TITLE[g.buyer]} 프리컷 패킹리스트 · 드롭십` : `${TITLE[g.buyer]} ${g.drop?'드롭십':'소량 묶음'} · ${esc(g.label.replace(/ANDOVER|RILEY|MAKOWER( UK)?|드롭십/gi,'').trim())}`, sub:'', order:orders.join(', '), group:g.dest, po:meta(g, orders.join(' '), g.dest).po, drop:true,
+             rule:'전량 한 박스 = ○ · 나눠 담을 때만 숫자 · 수량이 다르면 두 줄 긋고 새 수량'};
+  const sheets = parts.flatMap((pg,p) => Array.from({length:sets}, (_,c) => ({pg, p, c})));
+  return sheets.map(({pg,p,c},n) => page(m, n+1, sheets.length, `<table class="drop${big?' big':''}${g.buyer==='trendfulla'?' tfd':''}">
+    <colgroup><col style="width:${big?25:30}mm"><col style="width:43mm"><col style="width:${big?14:13}mm">${'<col>'.repeat(N)}</colgroup>
+    <tr><th>구좌번호</th><th>카테고리</th><th>정수량</th>${Array.from({length:N},(_,i)=>`<th contenteditable>${g.blank && !+$('#start').value ? '#' : '#' + (start+c*N+i)}</th>`).join('')}</tr>
+    ${pg.concat(Array(per-pg.length).fill(null)).map(r=>`<tr><td class="o">${big ? esc(r?.order).split(', ').join('<br>') : esc(r?.order)}</td><td>${esc(r && g.buyer === 'trendfulla' && tfColor(r.kind) ? tfColor(r.kind) + ' ' + r.kind.split('/')[0] : r?.kind)}</td><td>${r?r.qty:''}</td>${'<td></td>'.repeat(N)}</tr>`).join('')}</table>`)).join('');   // p = 품목 장, c = 번호 장
+}
+
+return {css:".page{width:210mm;height:296mm;padding:7mm;margin:6mm auto;background:#fff;overflow:hidden;display:flex;flex-direction:column;gap:2mm}\n.page.land{width:297mm;height:209mm}\n.page.hand{padding:0}.page.hand img{width:100%;height:100%;object-fit:contain;display:block}\n.hd{display:flex;gap:3mm;border-bottom:1mm solid #000;padding-bottom:1.5mm;align-items:stretch}\n.hd .m{flex:1;min-width:0}\n.hd h1{font-size:15pt;line-height:1.2;overflow-wrap:anywhere}.hd h1 small{font-size:9pt;font-weight:400;margin-left:3mm}\n.fs{display:grid;grid-template-columns:minmax(0,1fr) 30mm;column-gap:4mm;row-gap:.8mm;margin-top:1.2mm}\n.fs .f{display:flex;align-items:flex-end;gap:2mm}\n.fs .f>span{flex:none;width:22mm;padding-bottom:.7mm}.fs .f b{flex:1;min-width:0}\n.fs .f:nth-child(1){grid-area:1/1}.fs .f:nth-child(2){grid-area:2/1}.fs .f:nth-child(3){grid-area:3/1}\n.fs .f:nth-child(4){grid-area:1/2}.fs .f:nth-child(5){grid-area:2/2}\n.fs .f:nth-child(n+4)>span{width:11mm}\n.f{border-bottom:.3mm solid #000;font-size:7.5pt;color:#444;min-width:0}\n.f b{display:block;font-size:12pt;color:#000;min-height:6mm;line-height:1.2;overflow-wrap:anywhere;outline:0}\n.ct{border:.8mm solid #000;width:36mm;font-size:8pt;padding:1mm 2mm;display:flex;flex-direction:column;justify-content:space-between}\n.ct b{text-align:right;font-size:15pt}\n.body{flex:1;display:flex;gap:2.5mm;min-height:0}\n.main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.8mm}\n.foot{display:grid;grid-template-columns:1fr auto 1fr;gap:3mm;align-items:center;font-size:7.5pt;border-top:.3mm solid #000;padding-top:1mm}\n.foot>span:last-child{justify-self:end;white-space:nowrap}\n.pno{color:#c8102e;border:.45mm solid #c8102e;border-radius:99px;padding:.5mm 6mm .7mm;font-family:'Segoe UI','Malgun Gothic',sans-serif;font-size:14pt;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}\ntable{width:100%;border-collapse:collapse;table-layout:fixed}\nth,td{border:.3mm solid #000;text-align:center;overflow:hidden}\nth{background:#e6e6e6;font-size:8.5pt;font-weight:700}\n.page,.page *{-webkit-print-color-adjust:exact;print-color-adjust:exact}\n.sz{font-size:15pt;font-weight:800;line-height:1.1;overflow-wrap:anywhere}\n.code{font-size:7.5pt;overflow-wrap:anywhere}\n.plan{font-size:8pt;line-height:1.35}.plan b{font-size:11pt}\n.w{display:inline-block;border-bottom:.35mm solid #000;height:6mm;vertical-align:bottom}\n.a{border:.5mm solid #000;display:grid;grid-template-columns:27mm minmax(0,1fr) 21mm;flex:1;min-height:0}\n.a>div:first-child{border-right:.3mm solid #000;padding:1mm 1.5mm;display:flex;flex-direction:column;justify-content:center;gap:.8mm;overflow:hidden}\n.a .ls{display:flex;flex-direction:column;min-height:0}\n.a .ls>div{flex:1;display:flex;align-items:center;gap:1mm;padding:0 1.5mm;border-bottom:.2mm dashed #888;font-size:10pt;white-space:nowrap;min-height:0}\n.a .ls>div:last-child{border:0}\n.a .ls>div:first-child{background:#f1f1f1}\n.a .ls i{font-style:normal;font-size:8.5pt;font-weight:800;width:12mm;flex:none;white-space:nowrap;line-height:1.15}\n.sub{margin-left:auto}\n.a .ls b{font-size:9pt}\n.mx{margin-left:auto;font-size:8.5pt;display:flex;align-items:center;gap:1mm}\n.mx u{width:4.6mm;height:4.6mm;border:.35mm solid #000;display:inline-block;background:#fff}\n.cells{display:inline-flex;gap:.3mm}.cells s{width:4.5mm;height:7.4mm;border:.3mm solid #444;background:#fff;text-decoration:none;color:#aaa;font-size:11pt;text-align:center;line-height:7.4mm}\n.gap{flex:1}\n.a .rs{border-left:.5mm solid #000;display:flex;flex-direction:column;font-size:8pt;font-weight:700}\n.a .rs>div{flex:1;padding:.5mm 1.5mm}.a .rs>div:first-child{flex:1.4;border-bottom:.3mm solid #000}\n\n.small td{height:10.5mm;font-size:10pt}.small th{height:6mm}.small .nm{font-size:8.5pt;font-weight:800;overflow-wrap:anywhere;line-height:1.15}\n.drop td{height:8.4mm;font-size:10pt;font-weight:700}.drop .o{font-size:7.5pt;line-height:1.1}\n/* 소량 4칸: 크게 */\n.drop.big td{height:13.6mm;font-size:11.5pt}.drop.big .o{font-size:9pt;line-height:1.25}.drop.big th{font-size:10pt;height:10mm}\n.drop.big th:nth-child(n+4){font-size:12.5pt}.drop.big td:nth-child(3){font-size:16pt}\n.tmixes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.6mm}\n.tmix td{height:5.6mm;font-size:10pt;font-weight:700}.tmix th{height:8mm;font-size:9pt;white-space:nowrap}.mno{display:inline-block;min-width:13mm;text-align:left;font-size:12pt;padding-left:1mm;outline:0}\n.tmix .s td{font-size:7pt;height:4.4mm;background:#f1f1f1;font-weight:400}.tmix .t td{height:7mm;font-size:8pt;border-top:.7mm solid #000}\n.tf td{height:8mm;font-size:11pt;font-weight:700;outline:0;overflow-wrap:anywhere}\n.tf .c{text-align:left;padding-left:1mm;line-height:1}.tf .c b{display:block;font-size:10.5pt;line-height:1.2}.tf .c span{display:block;font-size:6pt;font-weight:400;line-height:1.05}.tf .c b{line-height:1.05!important}\n.drop.tfd td:nth-child(2){font-size:8pt;line-height:1.1;overflow-wrap:anywhere}\n.tf .pl{font-size:8.5pt;font-weight:400}\n",
+  card(g, order, rows, add, info, extra) { summary = info; ADD = add; ctx.extra = extra || 0; ctx.start = ''; return formPages(g, order, rows, 'F'); },
+  drop(g, cols, start, info) { summary = info; ctx.cols = cols; ctx.start = start; return dropPages(g); }};
+})();
 </script>
 <script>
 const $ = s => document.querySelector(s);
@@ -1617,15 +1794,21 @@ function packingJob() {
   });
   return {buyer:job.buyer, drop:job.drop, orders, info, lines};
 }
-function resultCsv() {          // 트렌드풀라는 아직 CSV 로 보낸다
+function resultCsv() {          // 본사 변환용. PACKING LIST 를 만드는 값 그대로 한 줄씩
   const head = ['바이어','오더번호','PO NO','품목','구분','첫 카턴','끝 카턴','박스당 EA','박스 수','합계 EA','MIX','작업일','컬렉션','도착지'];
-  const {list} = entries(), rows = [head];
-  job.items.forEach((it, i) => list[i].forEach(x => { const n = x.e - x.s + 1, inf = infoOf(it.order);
-    rows.push([BUYERS[job.buyer], job.order || it.order, inf.po, it.kind, job.mode === 'pack' ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, inf.name, job.drop ? (who(job.label) || job.dest) : job.dest]); }));
-  return rows.length > 1 ? '﻿' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
+  const rows = [head], dest = job.drop ? (who(job.label) || job.dest) : job.dest;
+  if (hasPacking()) {
+    const p = packingJob(), join = (line, k) => [...new Set(line.order.split(', ').map(o => p.info[o]?.[k]).filter(Boolean))].join(', ');
+    p.lines.forEach(x => { const n = x.e - x.s + 1;
+      rows.push([BUYERS[job.buyer], x.order, join(x, 'po'), x.kind, job.drop ? '드롭십' : n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, join(x, 'name'), dest]); });
+  } else {
+    const {list} = entries();
+    job.items.forEach((it, i) => list[i].forEach(x => { const n = x.e - x.s + 1, inf = infoOf(it.order);
+      rows.push([BUYERS[job.buyer], job.order || it.order, inf.po, it.kind, n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, inf.name, dest]); }));
+  }
+  return rows.length > 1 ? '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
 // ---------- 서류 그림: 손으로 쓰던 배치(sheet.js). 드롭십은 이것을 PDF 로, SR PACKING LIST 는 엑셀로 보낸다 ----------
-const srForm = () => job.drop && hasPacking();
 function sheetData() {
   const {list} = entries();
   const blocks = job.items.map((it, i) => {
@@ -1655,6 +1838,136 @@ function toImages(canvases) {
     return {w:c.width, h:c.height, url, bytes:Uint8Array.from(raw, ch => ch.charCodeAt(0))};
   });
 }
+// ---------- 신규 양식(PC 인쇄용 A4 카드·드롭십 격자표)에 입력값을 채워 그림으로 ----------
+const FORM_FILL = `
+*{box-sizing:border-box;margin:0;padding:0}
+:host{display:block;font-family:'Malgun Gothic','Noto Sans KR',sans-serif;color:#000;font-size:16px;line-height:normal}
+.wrap{margin:0 auto 10px;overflow:hidden}
+.page{margin:0!important;transform-origin:top left}
+.w{text-align:center;font-size:11pt;font-weight:700;line-height:6mm;white-space:nowrap}
+.val{font-size:15pt;font-weight:800;text-align:center;margin-top:1.5mm}
+.mx u{display:inline-flex;align-items:center;justify-content:center;text-decoration:none;font-weight:800}
+.drop td.hit{font-size:14pt}
+@media print{.wrap{width:auto!important;height:auto!important;margin:0;overflow:visible;break-after:page}.wrap:last-child{break-after:auto}.page{transform:none!important}}`;
+function formHtml() {
+  if (!job.orders || job.mode === 'pack') return formOne(entries());
+  const full = job, all = entries(), out = document.createElement('div');
+  full.orders.forEach((o, k) => {
+    const idx = full.items.map((x, i) => x.order === o ? i : -1).filter(i => i >= 0);
+    if (!idx.length) return;
+    const list = idx.map(i => all.list[i]), use = new Set(list.flat().flatMap(e => Array.from({length:Math.max(0, e.e - e.s + 1)}, (_, c) => e.s + c)));
+    try {                                  // 한 구좌짜리 작업처럼 그린다
+      job = {...full, orders:null, order:o, items:idx.map(i => full.items[i]), po:full.info[o]?.po || '', name:full.info[o]?.name || ''};
+      const box = formOne({list, use});
+      box.querySelectorAll('.page h1 small').forEach(el => el.textContent += ` · 합본 ${k + 1}/${full.orders.length} 구좌`);
+      out.append(...box.children);
+    } finally { job = full; }
+  });
+  const pages = [...out.querySelectorAll('.page')];
+  pages.forEach((page, i) => { const ct = page.querySelector('.ct'), total = ct.querySelector('b');
+    ct.firstChild.textContent = `${i ? '' : '컨테이너 '}총 카턴`;
+    page.querySelector('.pno').textContent = `${i + 1} / ${pages.length} 장`;
+    total.textContent = i || !all.use.size ? 'C/T' : all.use.size + ' C/T'; });
+  return out;
+}
+function formOne(given) {
+  const buyer = job.buyer, g = {buyer:job.maker ? 'makower' : buyer, label:job.label || '', dest:job.dest || '', drop:job.drop};
+  const rows = job.items.map(it => ({order:job.order || it.order, kind:it.kind, qty:job.mode === 'pack' ? it.units : it.plan, spec:''}));
+  const box = document.createElement('div');
+  const set = (el, v) => { if (el) el.textContent = v; };
+  if (job.mode === 'pack') {
+    const used = [...new Set(job.items.flatMap(it => it.packs.map(p => p.ct)))].sort((a, b) => a - b);
+    const cols = used.length <= 4 ? 4 : Math.ceil(used.length / 6) * 6;
+    box.innerHTML = Form.drop({...g, rows}, cols, used[0] || job.start0, summary);
+    const N = cols <= 4 ? 4 : 6, per = N === 4 ? 16 : 20, sets = Math.ceil(cols / N);
+    box.querySelectorAll('.page').forEach((page, n) => {
+      const p = Math.floor(n / sets), c = n % sets, nums = Array.from({length:N}, (_, k) => used[c * N + k] ?? (used.at(-1) || job.start0) + (c * N + k - used.length + 1));
+      const trs = [...page.querySelectorAll('.drop tr')];
+      nums.forEach((ct, k) => set(trs[0].children[3 + k], '#' + ct));
+      job.items.slice(p * per, (p + 1) * per).forEach((it, i) => {
+        it.packs.forEach(pk => { const k = nums.indexOf(pk.ct); if (k < 0) return;
+          const td = trs[i + 1].children[3 + k]; td.textContent = it.packs.length === 1 && pk.units === it.units ? '○' : pk.units; td.classList.add('hit'); });
+      });
+    });
+    formHead(box, used.length);
+    return box;
+  }
+  const {list, use} = given;
+  const plan = job.items.map((it, i) => {                     // 품목별로 연속 / 낱박스 / 합포 나누기
+    const es = list[i], run = es.filter(e => e.e > e.s), joined = new Set((it.rows || []).filter(r => r.j).map(r => +r.s));
+    const mixed = es.filter(e => e.e === e.s && joined.has(e.s)), single = es.filter(e => e.e === e.s && !joined.has(e.s));
+    return {it, es, run, one:single.concat(mixed.slice(1)), hap:mixed.slice(0, 1)};
+  });
+  const add = {}, seen = {}, noSmall = new Set();
+  const orderText = job.order || [...new Set(job.items.map(i => i.order))].join(', ');
+  plan.forEach(x => {
+    seen[x.it.kind] = (seen[x.it.kind] || 0) + 1;
+    x.id = `${orderText}|${x.it.kind}|${seen[x.it.kind]}`;
+    // 낱박스 줄은 1개. 합포가 없으면 셋째 줄(낱박스·합포)에도 낱박스를 적는다
+    add[x.id] = {run:Math.max(0, x.run.length - 1), one:Math.max(0, x.one.length - (x.hap.length ? 1 : 2))};
+    if (x.run.length > 1 || x.one.length + x.hap.length > 2) noSmall.add(x.it.kind);
+  });
+  const data = rows.map(r => ({...r, order:orderText}));
+  box.innerHTML = Form.card({...g, rows:data, noSmall}, orderText, data, add, summary, 0);
+  const text = e => e ? String(e) : '';
+  plan.forEach(x => {
+    const total = sumEA(x.es), boxes = countOf(x.es);
+    const card = [...box.querySelectorAll('.a')].find(a => a.dataset.id === x.id);
+    if (card) {
+      const w = row => [...(card.querySelector(`[data-row="${row}"]`)?.querySelectorAll('.w') || [])];
+      const mark = (row, on) => { if (on) set(card.querySelector(`[data-row="${row}"] .mx u`), '✓'); };
+      x.run.forEach((e, k) => { const c = w('run' + k); [e.s, e.e, e.ea, e.e - e.s + 1].forEach((v, i) => set(c[i], v)); });
+      x.one.forEach((e, k) => { const row = k <= add[x.id].one ? 'one' + k : 'mix0', c = w(row); set(c[0], e.s); set(c[1], e.ea); mark(row, e.mix); });
+      x.hap.forEach(e => { const c = w('mix0'); set(c[0], e.s); set(c[1], e.ea); mark('mix0', true); });
+      if (x.es.length) card.querySelectorAll('.rs>div').forEach((d, i) => { const v = document.createElement('div'); v.className = 'val'; v.textContent = i ? boxes : total.toLocaleString(); d.append(v); });
+      return;
+    }
+    const tr = [...box.querySelectorAll('.small tr[data-code]')].find(t => t.dataset.code === x.it.kind);
+    if (!tr || !x.es.length) return;
+    const t = tr.children, r = x.run[0];
+    if (r) { set(t[2], r.s); set(t[3], r.e); set(t[4], r.ea); }
+    x.one.concat(x.hap).forEach((e, k) => { set(t[5 + k * 2], e.s); set(t[6 + k * 2], e.ea); if (e.mix) set(t[9], '✓'); });
+    set(t[10], text(total)); set(t[11], text(boxes));
+  });
+  formHead(box, use.size);
+  return box;
+
+}
+// 머리글: 앱에서 입력한 PO·컬렉션·작업일, 총 카턴
+function formHead(box, cartons) {
+  box.querySelectorAll('.page').forEach((page, i) => {
+    const f = page.querySelectorAll('.f b');
+    if (!job.drop && job.name) f[1].textContent = job.name;
+    if (job.po) f[2].textContent = job.po;
+    f[3].textContent = job.date || '';
+    if (!i && cartons) page.querySelector('.ct b').textContent = cartons + ' C/T';
+  });
+}
+async function formImages() {
+  const css = Form.css + FORM_FILL.replace(':host', '.shot');
+  const W = 794, H = 1123, scale = 2, out = [];
+  for (const source of formHtml().querySelectorAll('.page')) {
+    const box = document.createElement('div'); box.className = 'shot'; box.innerHTML = `<style>${css}</style>${source.outerHTML}`;
+    const page = box.querySelector('.page'); page.style.cssText += ';margin:0;transform:none';
+    page.querySelectorAll('[contenteditable]').forEach(e => e.removeAttribute('contenteditable'));
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><foreignObject width="100%" height="100%">${new XMLSerializer().serializeToString(box)}</foreignObject></svg>`;
+    const img = new Image();
+    await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('신규 양식을 그림으로 바꾸지 못했습니다')); img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); });
+    const c = document.createElement('canvas'); c.width = W * scale; c.height = H * scale;
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+    out.push(c);
+  }
+  return out;
+}
+// PDF 에 담는 순서: 수기형태 -> 신규 양식 -> PACKING LIST. 하나가 안 만들어져도 나머지는 담는다
+async function documentParts() {
+  const parts = [{name:'수기형태', images:await pageImages()}], failed = [];
+  if (hasPacking() && entries().list.some(l => l.length)) {
+    try { parts.push({name:'신규 양식', images:toImages(await formImages())}); } catch (e) { failed.push('PDF 에 신규 양식을 넣지 못했습니다: ' + e.message); }
+    try { parts.push({name:'PACKING LIST', images:toImages(Packing.draw(Packing.make(packingJob()).sheet))}); } catch (e) { failed.push('PDF 에 PACKING LIST 를 넣지 못했습니다: ' + e.message); }
+  }
+  return {parts, failed};
+}
 // 장마다 그림 한 장을 A4 에 꽉 채운 PDF
 function buildPdf(images) {
   const enc = new TextEncoder(), parts = [], offs = [];
@@ -1680,39 +1993,27 @@ function buildPdf(images) {
 let ready = [], making = 0;                     // 미리보기를 여는 순간 파일을 만들어 둔다
 async function exportFiles() {
   const base = `프리컷패킹리스트_${(job.orders ? `${job.orders[0]}외${job.orders.length-1}` : job.order || who(job.label) || '결과').replace(/[\/:*?"<>|, ]+/g, '_')}_${String(job.date).split('/').map(x => x.padStart(2, '0')).join('')}`;
-  const images = await pageImages();
-  let packNote = '';
-  if (srForm() && entries().list.some(l => l.length))      // 드롭십 PDF 에는 PACKING LIST 장도 붙인다
-    try { images.push(...toImages(Packing.draw(Packing.make(packingJob()).sheet))); }
-    catch (e) { packNote = 'PDF 에 PACKING LIST 를 넣지 못했습니다: ' + e.message; }
+  const {parts, failed} = await documentParts(), images = parts.flatMap(p => p.images);
   const files = [new File([buildPdf(images)], base + '.pdf', {type:'application/pdf'})];
-  let notes = [];
-  if (!hasPacking()) { const csv = resultCsv(); if (csv) files.push(new File([csv], base + '.csv', {type:'text/csv'})); }
-  else if (entries().list.some(l => l.length)) {
-    try {                                   // 엑셀이 안 만들어져도 PDF 는 보낼 수 있게
-      const data = packingJob(), made = Packing.make(data); notes = made.warnings;
-      const name = base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST');
-      // 본사 변환 프로그램이 읽는 값 (카톡은 글 파일은 보내진다)
-      const json = JSON.stringify({type:'precut-packing', v:1, date:job.date, dest:job.drop ? (who(job.label) || job.dest) : job.dest, ...data}, null, 1);
-      files.push(new File([json], base.replace('프리컷패킹리스트', '본사변환용') + '.txt', {type:'text/plain'}));
-      files.push(new File([made.bytes], name + '.xlsx', {type:XLSX_TYPE}));
-    } catch (e) { notes = ['PACKING LIST 를 만들지 못해 PDF 만 만들었습니다: ' + e.message]; }
+  const csv = resultCsv(); if (csv) files.push(new File([csv], base.replace('프리컷패킹리스트', '본사변환용') + '.csv', {type:'text/csv'}));
+  let notes = [...failed];
+  if (hasPacking() && csv) {
+    try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
+      const made = Packing.make(packingJob()); notes.push(...made.warnings);
+      files.push(new File([made.bytes], base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.xlsx', {type:XLSX_TYPE}));
+    } catch (e) { notes.push('PACKING LIST 엑셀을 만들지 못했습니다: ' + e.message); }
   }
   const {stop} = check();
-  if (packNote) notes.push(packNote);
   files.notes = [...new Set([...stop, ...notes])];       // 계획 차이는 품목 카드에 보인다
-  files.images = images.map((im, i) => new File([im.bytes], `${base}_${i + 1}.jpg`, {type:'image/jpeg'}));
   return files;
 }
 async function prepareFiles() {
-  const run = ++making; ready = [];
+  const run = ++making; ready = []; sent = 0; agreed = false;
   const save = $('#pbar [data-x=save]'), share = $('#pbar [data-x=share]');
   try {
     const files = await exportFiles(); if (run !== making) return;
-    ready = files; save.disabled = share.disabled = false;
-    if (files[1]) { const b = $('#xshare'); b.hidden = false; b.textContent = `${dataName()} 카톡 보내기`; }
-    if (srForm()) share.textContent = 'PDF 카톡 보내기'; save.textContent = files[1] ? '파일 저장' : 'PDF 저장';
-    packNotes(files.notes);
+    ready = files; save.disabled = share.disabled = false; save.textContent = '파일 저장';
+    shareLabel(); packNotes(files.notes);
   } catch (e) { save.textContent = '파일 실패'; shareHelp('파일을 만들지 못했습니다: ' + esc(e.message)); }
 }
 // PACKING LIST 에서 사람이 확인할 것
@@ -1727,35 +2028,40 @@ const step = n => { const s = $('#steps'); if (s) s.innerHTML = ['① 박스 확
 const download = files => files.forEach((f, i) => setTimeout(() => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
 }, i * 700));
-// 카톡에는 장마다 그림으로 보낸다. 안 되는 기기는 PDF 로
-const shareSets = () => srForm() ? [[ready[0]]] : [ready.images, [ready[0]]];
-const dataName = () => ready[1]?.name.endsWith('.csv') ? 'CSV' : 'TXT(본사 변환용)';
+// 카톡 보내기 버튼 하나로 순서대로: 첫 번째 누름 = PDF, 두 번째 누름 = CSV (휴대폰은 누를 때마다 한 번만 공유된다)
+let sent = 0, agreed = false;                                  // 0 = PDF 차례, 1 = CSV 차례, 2 = 둘 다 보냄
+function shareLabel() {
+  const b = $('#pbar [data-x=share]'); if (!b) return;
+  b.textContent = !ready[1] ? '카톡으로 보내기' : ['① 카톡: PDF', '② 카톡: CSV', '✓ 다시 보내기'][sent];
+}
 const inApp = () => /KAKAOTALK|; wv\)|NAVER|Line\//i.test(navigator.userAgent);
 async function shareFiles() {
-  const left = sheetData().blocks.filter(b => !isChecked(b)).length;
-  if (left && !confirm(`아직 확인하지 않은 품목이 ${left}개 있습니다.\n그래도 보낼까요?`)) return;
-  let why = navigator.share ? '이 브라우저는 파일 공유를 받지 않습니다' : '이 브라우저에는 공유 기능이 없습니다';
-  const files = shareSets().find(f => navigator.canShare?.({files:f}));
-  if (files) {
-    try {
-      await navigator.share({files}); step(3);
-      if (ready[1]) shareHelp(`${files[0].type === 'image/jpeg' ? '그림' : 'PDF'}을 보냈습니다. 이어서 <b>[${dataName()} 카톡 보내기]</b> 를 눌러 주세요.`);
-      return;
-    } catch (e) { if (e.name === 'AbortError') return; why = `${e.name}: ${e.message}`; }
+  if (sent === 2) { sent = 0; return shareLabel(); }
+  if (!sent && !agreed) {
+    const left = sheetData().blocks.filter(b => !isChecked(b)).length;
+    if (left) {
+      if (!confirm(`아직 확인하지 않은 품목이 ${left}개 있습니다.\n그래도 보낼까요?`)) return;
+      agreed = true;
+      // 확인창에 오래 머물면 휴대폰이 공유를 막는다 -> 한 번 더 누르게 한다
+      if (navigator.userActivation && !navigator.userActivation.isActive) return shareHelp('<b>[① 카톡: PDF]</b> 를 한 번 더 눌러 주세요.');
+    }
   }
-  download(srForm() ? [...ready] : [...ready.images, ...ready]);
-  shareHelp(`바로 보내지 못해 파일을 다운로드 폴더에 저장했습니다.<br>카톡 대화방 [+] → 사진(그림)과 파일(PDF·엑셀)에서 보내 주세요.<br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
-}
-// 본사 변환용 TXT(트렌드풀라는 CSV)를 따로 보낸다. 안 되는 기기는 저장하고 안내한다
-async function shareData() {
-  const file = ready[1]; if (!file) return;
-  let why = '이 브라우저에는 공유 기능이 없습니다';
-  if (navigator.canShare?.({files:[file]})) {
-    try { await navigator.share({files:[file]}); step(3); return; }
-    catch (e) { if (e.name === 'AbortError') return; why = `${e.name}: ${e.message}`; }
-  } else if (navigator.share) why = '이 브라우저는 이 파일 공유를 받지 않습니다';
-  download([file]); step(2);
-  shareHelp(`이 휴대폰에서는 바로 보낼 수 없어 <b>다운로드 폴더에 저장</b>했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 아래 파일을 골라 보내 주세요.<br><b>${esc(file.name)}</b><br><small>${esc(why)} · ${VER}</small>`);
+  const at = sent, file = ready[at], what = at ? 'CSV' : 'PDF';
+  let why = navigator.share ? '이 브라우저는 파일 공유를 받지 않습니다' : '이 브라우저에는 공유 기능이 없습니다';
+  if (file && navigator.canShare?.({files:[file]})) {
+    try {
+      await navigator.share({files:[file]});
+      sent = ready[at + 1] && at === 0 ? 1 : 2; shareLabel(); step(sent === 2 ? 3 : 2);
+      shareHelp(sent === 1 ? 'PDF 를 보냈습니다. 이어서 <b>[② 카톡: CSV]</b> 를 눌러 같은 대화방에 보내 주세요.' : '다 보냈습니다. 카톡 대화방에 PDF 와 CSV 가 있는지 확인해 주세요.');
+      return;
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      if (e.name === 'InvalidStateError') return shareHelp('앞의 공유 창이 아직 열려 있습니다. 잠시 뒤 다시 눌러 주세요.');
+      why = `${e.name}: ${e.message}`;
+    }
+  }
+  download(ready.slice(at, at ? at + 1 : 2));
+  shareHelp(`${what} 를 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${ready.slice(at, at ? at + 1 : 2).map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
 }
 // 안내는 사라지지 않게 (현장에서 캡처해 보낼 수 있도록)
 function shareHelp(html) {
@@ -1767,8 +2073,7 @@ function shareHelp(html) {
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-x]')?.dataset.x; if (!a || !ready.length) return;
   if (a === 'share') return shareFiles();
-  if (a === 'xlsx') return shareData();
-  download(ready); step(2); toast(ready[1] ? `출력용 PDF 와 ${dataName()} 을 다운로드 폴더에 저장했습니다` : '출력용 PDF 를 다운로드 폴더에 저장했습니다');
+  download(ready); step(2); toast('PDF·CSV' + (ready[2] ? '·엑셀' : '') + ' 을 다운로드 폴더에 저장했습니다');
 });
 
 // ---------- 받은 파일 알아보기 (고른 파일, 카카오톡에서 공유한 파일 공통) ----------
@@ -1780,7 +2085,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-35';
+const VER = '1204-36';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -1885,7 +2190,7 @@ function reviewHtml() {
   const ea = data.blocks.reduce((s, b) => s + Sheet.sumEA(b.lines), 0);
   let h = `<div class="rsum"><div><small>총 카턴</small><b>${total}</b></div><div><small>총 수량 EA</small><b>${ea.toLocaleString()}</b></div><div class="${done === all ? 'ok' : ''}"><small>확인</small><b>${done}/${all}</b></div></div>
     <div class="rhead">${esc([data.buyer, data.orders, data.collection, data.po ? 'PO ' + data.po : ''].filter(Boolean).join(' · '))}</div>
-    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '수기형태로 보기']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '보낼 PDF 보기']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   if (view === 'paper') return h + '<div class="paper" id="paper"><p>그림을 만드는 중…</p></div>';
   if (view === 'box') {
     const boxes = new Map();
@@ -1918,11 +2223,8 @@ async function showReview(keep) {
   const y = scrollY;
   $('#review').innerHTML = reviewHtml();
   if (view === 'paper') {
-    try { const tags = list => list.map((im, i) => `<img src="${im.url}" alt="${i + 1}쪽">`).join('');
-      let html = tags(await pageImages());
-      if (srForm()) try { html += '<p><b>엑셀 PACKING LIST 미리보기</b></p>' + tags(toImages(Packing.draw(Packing.make(packingJob()).sheet))); }
-        catch (e) { html += `<div class="warn">${esc(e.message)}</div>`; }
-      const box = $('#paper'); if (box) box.innerHTML = html; }
+    try { const {parts, failed} = await documentParts(), box = $('#paper');
+      if (box) box.innerHTML = failed.map(f => `<div class="warn">${esc(f)}</div>`).join('') + parts.map(p => `<p><b>${p.name}</b> · ${p.images.length}장</p>` + p.images.map((im, i) => `<img src="${im.url}" alt="${p.name} ${i + 1}쪽">`).join('')).join(''); }
     catch (e) { $('#paper').innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
   }
   scrollTo(0, keep ? y : 0);
@@ -1949,7 +2251,7 @@ document.addEventListener('input', e => {
 function preview() {
   view = 'check';
   $('#sheets').innerHTML = `<div id="pbar"><button class="back" data-a="closep" aria-label="수정으로 돌아가기">← 수정</button><button class="go" data-x="save" disabled>파일 만드는 중…</button><button class="kakao" data-x="share" disabled>카톡으로 보내기</button></div>
-    <div id="steps"><b>① 박스 확인</b> → ② 파일 저장 → ③ 카톡으로 보내기</div><button id="xshare" data-x="xlsx" hidden></button>${inApp() ? '<div class="warn">카톡 안에서 연 화면은 바로 보내기가 안 됩니다.<div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>' : ''}<div id="review"></div>`;
+    <div id="steps"><b>① 박스 확인</b> → ② 파일 저장 → ③ 카톡으로 보내기</div>${inApp() ? '<div class="warn">카톡 안에서 연 화면은 바로 보내기가 안 됩니다.<div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>' : ''}<div id="review"></div>`;
   $('#toast').style.display='none'; pushView('preview'); document.body.classList.add('preview');
   showReview();
   prepareFiles();
