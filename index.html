@@ -160,7 +160,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .rsum div{background:#fff;border-radius:14px;padding:8px;text-align:center}.rsum small{display:block;font-size:12px;color:#667}.rsum b{font-size:30px;line-height:1.2;font-variant-numeric:tabular-nums}
 .rsum .ok{background:#12a150;color:#fff}.rsum .ok small{color:#fff}
 .rhead{font-size:14px;color:#445;padding:8px 2px;overflow-wrap:anywhere}
-.rtabs{display:grid;grid-template-columns:1fr 1.1fr 1.4fr;gap:6px;position:sticky;top:96px;z-index:4;background:#eef0f4;padding:6px 0}
+.rtabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;position:sticky;top:96px;z-index:4;background:#eef0f4;padding:6px 0}
 .rtabs button{height:44px;border:2px solid #cdd3df;background:#fff;border-radius:12px;font-weight:800}.rtabs button.on{background:#14213d;border-color:#14213d;color:#fff}
 .rorder{font-weight:800;font-size:17px;margin:14px 2px 6px;overflow-wrap:anywhere}
 .rcard{background:#fff;border-radius:16px;padding:14px;margin-bottom:12px;border:3px solid #fff}
@@ -210,7 +210,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
   #review>:not(.rcard){grid-column:1/-1}
   #review .rcard{margin-bottom:12px;align-self:start}
   #review .rcard.bx{align-self:stretch}
-  .rtabs{grid-template-columns:repeat(3,minmax(0,220px));justify-content:center;width:100%}
+  .rtabs{grid-template-columns:repeat(4,minmax(0,200px));justify-content:center;width:100%}
   header{margin:0 calc(50% - 50vw);padding-left:20px;padding-right:20px}
   body{overflow-x:hidden}
   .paper{max-width:760px;width:100%;margin:0 auto}
@@ -450,7 +450,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 <script>
 // 현장에서 손으로 쓰던 '카톡 확인표' 배치 그대로 A4 그림을 그린다 (휴대폰 앱·PC 공용).
 //   머리글(바이어·오더·컬렉션·PO) / 빨간 날짜와 총 C/T / 품목별  #첫번호 ∫ #끝번호 · 낱박스 · Total / 빨간 박스 수
-// data = {buyer, orders, collection, po, date, blocks:[{order, head, name, bpu, lines:[{s,e,ea,j,mix}] | null}]}
+// data = {buyer, orders, collection, po, date, acc(부자재 추가 카톤 수), blocks:[{order, head, name, bpu, lines:[{s,e,ea,j,mix}] | null}]}
 //   lines 가 null 이면 손으로 적을 빈칸 양식.
 (function (g) {
   const W = 1240, H = 1754, RED = '#c8102e', INK = '#111';
@@ -579,6 +579,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     text(data.date || '', 190, y + 130, 72, {color: RED, align: 'center'});
     c.strokeStyle = RED; c.lineWidth = 6; c.strokeRect(360, y + 55, 330, 110);
     text(data.blank || !total ? 'C/T' : sum, data.blank || !total ? 660 : 525, y + 132, 62, {color: RED, align: data.blank || !total ? 'right' : 'center', max: 310});
+    if (data.acc) text(`+ 부자재 ${data.acc} C/T`, 720, y + 130, 46, {color: RED, max: RIGHT - 720});
     pages.forEach((canvas, n) => {
       c = canvas.getContext('2d');
       text(`${n + 1} / ${pages.length} 장`, W / 2, H - 48, 34, {color: RED, align: 'center'});
@@ -624,6 +625,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
       text(data.date || '', 70, y + 50, 64, {color: RED});
       c.strokeStyle = RED; c.lineWidth = 5; c.strokeRect(64, y + 82, 270, 104);
       text(data.blank || !total ? 'C/T' : `${num(total)} C/T`, 199, y + 154, 56, {color: RED, align: data.blank || !total ? 'right' : 'center', max: 250});
+      if (data.acc) text(`+ 부자재 ${data.acc} C/T`, 199, y + 232, 34, {color: RED, align: 'center', max: 280});
     }
 
     // 품목 하나가 차지할 줄들
@@ -776,7 +778,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     let off = 0;
     const head = (len, put) => { const b = new Uint8Array(len), d = new DataView(b.buffer); put((o, v) => d.setUint16(o, v, true), (o, v) => d.setUint32(o, v, true)); return b; };
     for (const [name, text] of files) {
-      const n = enc.encode(name), data = enc.encode(text), crc = crc32(data);
+      const n = enc.encode(name), data = typeof text === 'string' ? enc.encode(text) : text, crc = crc32(data);
       const common = (u16, u32, o) => { u16(o, 20); u16(o + 2, 0x800); u16(o + 4, 0); u16(o + 6, 0); u16(o + 8, 0x21); u32(o + 10, crc); u32(o + 14, data.length); u32(o + 18, data.length); u16(o + 22, n.length); };
       parts.push(head(30, (u16, u32) => { u32(0, 0x04034b50); common(u16, u32, 4); }), n, data);
       central.push(head(46, (u16, u32) => { u32(0, 0x02014b50); u16(4, 20); common(u16, u32, 6); u32(42, off); }), n);
@@ -1202,7 +1204,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     return {bytes:xlsx([out.sheet]), sheet:out.sheet, cartons:out.cartons, units:out.units, warnings};
   }
 
-  g.Packing = {make, book, ordersIn, draw};
+  g.Packing = {zip, make, book, ordersIn, draw};
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -1376,7 +1378,7 @@ function dropPages(g) {
     ${pg.concat(Array(per-pg.length).fill(null)).map(r=>`<tr><td class="o">${big ? esc(r?.order).split(', ').join('<br>') : esc(r?.order)}</td><td>${esc(r && g.buyer === 'trendfulla' && tfColor(r.kind) ? tfColor(r.kind) + ' ' + r.kind.split('/')[0] : r?.kind)}</td><td>${r?r.qty:''}</td>${'<td></td>'.repeat(N)}</tr>`).join('')}</table>`)).join('');   // p = 품목 장, c = 번호 장
 }
 
-return {css:".page{width:210mm;height:296mm;padding:7mm;margin:6mm auto;background:#fff;overflow:hidden;display:flex;flex-direction:column;gap:2mm}\n.page.land{width:297mm;height:209mm}\n.page.hand{padding:0}.page.hand img{width:100%;height:100%;object-fit:contain;display:block}\n.hd{display:flex;gap:3mm;border-bottom:1mm solid #000;padding-bottom:1.5mm;align-items:stretch}\n.hd .m{flex:1;min-width:0}\n.hd h1{font-size:15pt;line-height:1.2;overflow-wrap:anywhere}.hd h1 small{font-size:9pt;font-weight:400;margin-left:3mm}\n.fs{display:grid;grid-template-columns:minmax(0,1fr) 30mm;column-gap:4mm;row-gap:.8mm;margin-top:1.2mm}\n.fs .f{display:flex;align-items:flex-end;gap:2mm}\n.fs .f>span{flex:none;width:22mm;padding-bottom:.7mm}.fs .f b{flex:1;min-width:0}\n.fs .f:nth-child(1){grid-area:1/1}.fs .f:nth-child(2){grid-area:2/1}.fs .f:nth-child(3){grid-area:3/1}\n.fs .f:nth-child(4){grid-area:1/2}.fs .f:nth-child(5){grid-area:2/2}\n.fs .f:nth-child(n+4)>span{width:11mm}\n.f{border-bottom:.3mm solid #000;font-size:7.5pt;color:#444;min-width:0}\n.f b{display:block;font-size:12pt;color:#000;min-height:6mm;line-height:1.2;overflow-wrap:anywhere;outline:0}\n.ct{border:.8mm solid #000;width:36mm;font-size:8pt;padding:1mm 2mm;display:flex;flex-direction:column;justify-content:space-between}\n.ct b{text-align:right;font-size:15pt}\n.body{flex:1;display:flex;gap:2.5mm;min-height:0}\n.main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.8mm}\n.foot{display:grid;grid-template-columns:1fr auto 1fr;gap:3mm;align-items:center;font-size:7.5pt;border-top:.3mm solid #000;padding-top:1mm}\n.foot>span:last-child{justify-self:end;white-space:nowrap}\n.pno{color:#c8102e;border:.45mm solid #c8102e;border-radius:99px;padding:.5mm 6mm .7mm;font-family:'Segoe UI','Malgun Gothic',sans-serif;font-size:14pt;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}\ntable{width:100%;border-collapse:collapse;table-layout:fixed}\nth,td{border:.3mm solid #000;text-align:center;overflow:hidden}\nth{background:#e6e6e6;font-size:8.5pt;font-weight:700}\n.page,.page *{-webkit-print-color-adjust:exact;print-color-adjust:exact}\n.sz{font-size:15pt;font-weight:800;line-height:1.1;overflow-wrap:anywhere}\n.code{font-size:7.5pt;overflow-wrap:anywhere}\n.plan{font-size:8pt;line-height:1.35}.plan b{font-size:11pt}\n.w{display:inline-block;border-bottom:.35mm solid #000;height:6mm;vertical-align:bottom}\n.a{border:.5mm solid #000;display:grid;grid-template-columns:27mm minmax(0,1fr) 21mm;flex:1;min-height:0}\n.a>div:first-child{border-right:.3mm solid #000;padding:1mm 1.5mm;display:flex;flex-direction:column;justify-content:center;gap:.8mm;overflow:hidden}\n.a .ls{display:flex;flex-direction:column;min-height:0}\n.a .ls>div{flex:1;display:flex;align-items:center;gap:1mm;padding:0 1.5mm;border-bottom:.2mm dashed #888;font-size:10pt;white-space:nowrap;min-height:0}\n.a .ls>div:last-child{border:0}\n.a .ls>div:first-child{background:#f1f1f1}\n.a .ls i{font-style:normal;font-size:8.5pt;font-weight:800;width:12mm;flex:none;white-space:nowrap;line-height:1.15}\n.sub{margin-left:auto}\n.a .ls b{font-size:9pt}\n.mx{margin-left:auto;font-size:8.5pt;display:flex;align-items:center;gap:1mm}\n.mx u{width:4.6mm;height:4.6mm;border:.35mm solid #000;display:inline-block;background:#fff}\n.cells{display:inline-flex;gap:.3mm}.cells s{width:4.5mm;height:7.4mm;border:.3mm solid #444;background:#fff;text-decoration:none;color:#aaa;font-size:11pt;text-align:center;line-height:7.4mm}\n.gap{flex:1}\n.a .rs{border-left:.5mm solid #000;display:flex;flex-direction:column;font-size:8pt;font-weight:700}\n.a .rs>div{flex:1;padding:.5mm 1.5mm}.a .rs>div:first-child{flex:1.4;border-bottom:.3mm solid #000}\n\n.small td{height:10.5mm;font-size:10pt}.small th{height:6mm}.small .nm{font-size:8.5pt;font-weight:800;overflow-wrap:anywhere;line-height:1.15}\n.drop td{height:8.4mm;font-size:10pt;font-weight:700}.drop .o{font-size:7.5pt;line-height:1.1}\n/* 소량 4칸: 크게 */\n.drop.big td{height:13.6mm;font-size:11.5pt}.drop.big .o{font-size:9pt;line-height:1.25}.drop.big th{font-size:10pt;height:10mm}\n.drop.big th:nth-child(n+4){font-size:12.5pt}.drop.big td:nth-child(3){font-size:16pt}\n.tmixes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.6mm}\n.tmix td{height:5.6mm;font-size:10pt;font-weight:700}.tmix th{height:8mm;font-size:9pt;white-space:nowrap}.mno{display:inline-block;min-width:13mm;text-align:left;font-size:12pt;padding-left:1mm;outline:0}\n.tmix .s td{font-size:7pt;height:4.4mm;background:#f1f1f1;font-weight:400}.tmix .t td{height:7mm;font-size:8pt;border-top:.7mm solid #000}\n.tf td{height:8mm;font-size:11pt;font-weight:700;outline:0;overflow-wrap:anywhere}\n.tf .c{text-align:left;padding-left:1mm;line-height:1}.tf .c b{display:block;font-size:10.5pt;line-height:1.2}.tf .c span{display:block;font-size:6pt;font-weight:400;line-height:1.05}.tf .c b{line-height:1.05!important}\n.drop.tfd td:nth-child(2){font-size:8pt;line-height:1.1;overflow-wrap:anywhere}\n.tf .pl{font-size:8.5pt;font-weight:400}\n",
+return {css:".page{width:210mm;height:296mm;padding:7mm;margin:6mm auto;background:#fff;overflow:hidden;display:flex;flex-direction:column;gap:2mm}\n.page.land{width:297mm;height:209mm}\n.page.hand{padding:0}.page.hand img{width:100%;height:100%;object-fit:contain;display:block}\n.hd{display:flex;gap:3mm;border-bottom:1mm solid #000;padding-bottom:1.5mm;align-items:stretch}\n.hd .m{flex:1;min-width:0}\n.hd h1{font-size:15pt;line-height:1.2;overflow-wrap:anywhere}.hd h1 small{font-size:9pt;font-weight:400;margin-left:3mm}\n.fs{display:grid;grid-template-columns:minmax(0,1fr) 30mm;column-gap:4mm;row-gap:.8mm;margin-top:1.2mm}\n.fs .f{display:flex;align-items:flex-end;gap:2mm}\n.fs .f>span{flex:none;width:22mm;padding-bottom:.7mm}.fs .f b{flex:1;min-width:0}\n.fs .f:nth-child(1){grid-area:1/1}.fs .f:nth-child(2){grid-area:2/1}.fs .f:nth-child(3){grid-area:3/1}\n.fs .f:nth-child(4){grid-area:1/2}.fs .f:nth-child(5){grid-area:2/2}\n.fs .f:nth-child(n+4)>span{width:11mm}\n.f{border-bottom:.3mm solid #000;font-size:7.5pt;color:#444;min-width:0}\n.f b{display:block;font-size:12pt;color:#000;min-height:6mm;line-height:1.2;overflow-wrap:anywhere;outline:0}\n.ct{border:.8mm solid #000;width:36mm;font-size:8pt;padding:1mm 2mm;display:flex;flex-direction:column;justify-content:space-between}\n.ct b{text-align:right;font-size:15pt}\n.ct .acc{font-style:normal;font-size:9.5pt;font-weight:800;text-align:right;color:#c8102e;white-space:nowrap}\n.body{flex:1;display:flex;gap:2.5mm;min-height:0}\n.main{flex:1;min-width:0;display:flex;flex-direction:column;gap:1.8mm}\n.foot{display:grid;grid-template-columns:1fr auto 1fr;gap:3mm;align-items:center;font-size:7.5pt;border-top:.3mm solid #000;padding-top:1mm}\n.foot>span:last-child{justify-self:end;white-space:nowrap}\n.pno{color:#c8102e;border:.45mm solid #c8102e;border-radius:99px;padding:.5mm 6mm .7mm;font-family:'Segoe UI','Malgun Gothic',sans-serif;font-size:14pt;font-weight:700;letter-spacing:.08em;font-variant-numeric:tabular-nums;white-space:nowrap;line-height:1.2}\ntable{width:100%;border-collapse:collapse;table-layout:fixed}\nth,td{border:.3mm solid #000;text-align:center;overflow:hidden}\nth{background:#e6e6e6;font-size:8.5pt;font-weight:700}\n.page,.page *{-webkit-print-color-adjust:exact;print-color-adjust:exact}\n.sz{font-size:15pt;font-weight:800;line-height:1.1;overflow-wrap:anywhere}\n.code{font-size:7.5pt;overflow-wrap:anywhere}\n.plan{font-size:8pt;line-height:1.35}.plan b{font-size:11pt}\n.w{display:inline-block;border-bottom:.35mm solid #000;height:6mm;vertical-align:bottom}\n.a{border:.5mm solid #000;display:grid;grid-template-columns:27mm minmax(0,1fr) 21mm;flex:1;min-height:0}\n.a>div:first-child{border-right:.3mm solid #000;padding:1mm 1.5mm;display:flex;flex-direction:column;justify-content:center;gap:.8mm;overflow:hidden}\n.a .ls{display:flex;flex-direction:column;min-height:0}\n.a .ls>div{flex:1;display:flex;align-items:center;gap:1mm;padding:0 1.5mm;border-bottom:.2mm dashed #888;font-size:10pt;white-space:nowrap;min-height:0}\n.a .ls>div:last-child{border:0}\n.a .ls>div:first-child{background:#f1f1f1}\n.a .ls i{font-style:normal;font-size:8.5pt;font-weight:800;width:12mm;flex:none;white-space:nowrap;line-height:1.15}\n.sub{margin-left:auto}\n.a .ls b{font-size:9pt}\n.mx{margin-left:auto;font-size:8.5pt;display:flex;align-items:center;gap:1mm}\n.mx u{width:4.6mm;height:4.6mm;border:.35mm solid #000;display:inline-block;background:#fff}\n.cells{display:inline-flex;gap:.3mm}.cells s{width:4.5mm;height:7.4mm;border:.3mm solid #444;background:#fff;text-decoration:none;color:#aaa;font-size:11pt;text-align:center;line-height:7.4mm}\n.gap{flex:1}\n.a .rs{border-left:.5mm solid #000;display:flex;flex-direction:column;font-size:8pt;font-weight:700}\n.a .rs>div{flex:1;padding:.5mm 1.5mm}.a .rs>div:first-child{flex:1.4;border-bottom:.3mm solid #000}\n\n.small td{height:10.5mm;font-size:10pt}.small th{height:6mm}.small .nm{font-size:8.5pt;font-weight:800;overflow-wrap:anywhere;line-height:1.15}\n.drop td{height:8.4mm;font-size:10pt;font-weight:700}.drop .o{font-size:7.5pt;line-height:1.1}\n/* 소량 4칸: 크게 */\n.drop.big td{height:13.6mm;font-size:11.5pt}.drop.big .o{font-size:9pt;line-height:1.25}.drop.big th{font-size:10pt;height:10mm}\n.drop.big th:nth-child(n+4){font-size:12.5pt}.drop.big td:nth-child(3){font-size:16pt}\n.tmixes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1.6mm}\n.tmix td{height:5.6mm;font-size:10pt;font-weight:700}.tmix th{height:8mm;font-size:9pt;white-space:nowrap}.mno{display:inline-block;min-width:13mm;text-align:left;font-size:12pt;padding-left:1mm;outline:0}\n.tmix .s td{font-size:7pt;height:4.4mm;background:#f1f1f1;font-weight:400}.tmix .t td{height:7mm;font-size:8pt;border-top:.7mm solid #000}\n.tf td{height:8mm;font-size:11pt;font-weight:700;outline:0;overflow-wrap:anywhere}\n.tf .c{text-align:left;padding-left:1mm;line-height:1}.tf .c b{display:block;font-size:10.5pt;line-height:1.2}.tf .c span{display:block;font-size:6pt;font-weight:400;line-height:1.05}.tf .c b{line-height:1.05!important}\n.drop.tfd td:nth-child(2){font-size:8pt;line-height:1.1;overflow-wrap:anywhere}\n.tf .pl{font-size:8.5pt;font-weight:400}\n",
   card(g, order, rows, add, info, extra) { summary = info; ADD = add; ctx.extra = extra || 0; ctx.start = ''; return formPages(g, order, rows, 'F'); },
   drop(g, cols, start, info) { summary = info; ctx.cols = cols; ctx.start = start; return dropPages(g); }};
 })();
@@ -1604,6 +1606,8 @@ function home() {
   if (back) scrollTo(0, homeY);
 }
 
+// 라일리: 남은 프리컷 부자재를 담은 추가 카톤. 번호 없이 개수만 세고 총 C/T 옆에 따로 적는다 (SR 손글씨와 같게)
+const accOf = () => job.buyer === 'riley' ? job.acc || 0 : 0;
 const nameLabel = () => job.buyer==='andover'?'컬렉션':'디자인명';
 const common = () => `<div class="card">${job.orders ? job.orders.map(o => `<div class="oset"><b>${esc(o)}</b><div class="nums">
   <div><label class="sm">${nameLabel()}</label><input data-o="${esc(o)}" data-oi="name" value="${esc(infoOf(o).name)}"></div>
@@ -1612,6 +1616,7 @@ const common = () => `<div class="card">${job.orders ? job.orders.map(o => `<div
   <div><label class="sm">${nameLabel()}</label><input data-j="name" value="${esc(job.name)}"></div>
   <div><label class="sm">PO #</label><input data-j="po" value="${esc(job.po)}"></div>`}
   <div><label class="sm">작업일</label><input data-j="date" value="${esc(job.date)}"></div>
+  ${job.buyer === 'riley' ? `<div><label class="sm">부자재 추가 C/T</label><input data-j="acc" inputmode="numeric" value="${job.acc || ''}" placeholder="없음"></div>` : ''}
   <div><label class="sm">시작 카턴번호</label><input data-j="start0" inputmode="numeric" value="${job.start0}"></div>
   <div><label class="sm">품목 번호 방식</label><select data-j="step" class="big" style="height:44px;font-size:15px"><option value="hundred" ${job.step==='hundred'?'selected':''}>100단위</option><option value="seq" ${job.step==='seq'?'selected':''}>이어서</option></select></div></div>
   <div class="chips"><button data-a="additem">＋ 품목 추가</button><button data-a="mode">${job.mode==='pack'?'수량 입력 방식으로':'박스에 담기 방식으로'}</button><button data-a="del">작업 삭제</button><button data-a="json">10번용 JSON 복사</button></div></div>`;
@@ -1672,7 +1677,7 @@ function viewCount() {
     return `<div class="line"><span class="tag2 ${r.j ? 'j' : ''}">${r.j ? '합포' : n > 1 ? '연속' : '낱박스'}</span><span class="no">#${r.s}${n > 1 ? '~' + r.e : ''}</span><span class="q">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
     || '<div class="hint">아래 숫자판으로 수량을 넣고 [추가]를 누르면 카턴 번호가 자동으로 붙습니다.</div>';
   problems(entries().list).forEach(p => h += `<div class="warn">${p}</div>`);
-  h += `<div class="chips"><button data-q="next">다음 품목 →</button><button data-q="more">작업 설정</button></div></div><div id="setup" hidden>${common()}<div class="chips"><button data-a="delitem">이 품목 빼기</button></div></div></div>`;
+  h += `<div class="chips"><button data-q="next">다음 품목 →</button><button data-q="more">작업 설정</button>${job.buyer === 'riley' ? `<button data-q="acc">${job.acc ? `부자재 ${job.acc} C/T` : '＋ 부자재 카톤'}</button>` : ''}</div></div><div id="setup" hidden>${common()}<div class="chips"><button data-a="delitem">이 품목 빼기</button></div></div></div>`;
   // 숫자판
   const p = pending(), box = (f, label) => `<button class="num ${pad.field === f ? 'on' : ''}" data-q="field" data-f="${f}"><small>${label}</small><b>${pad[f] || (f === 'start' ? nextNo(tab) : '–')}</b></button>`;
   const full = +pad.ea || 0;
@@ -1713,6 +1718,7 @@ document.addEventListener('click', e => {
   if (a === 'tab') tab = i;
   if (a === 'order') tab = Math.max(0, job.items.findIndex(x => x.order === b.dataset.o));
   if (a === 'next') { tab = (tab + 1) % job.items.length; if (job.orders && job.items[tab].order !== it.order) toast(`다음 구좌 ${job.items[tab].order}`); }
+  if (a === 'acc') { const n = ask('남은 부자재를 담은 추가 카톤 수 (없으면 0)', job.acc || ''); if (n === null) return; job.acc = +n.replace(/\D/g, '') || 0; save(); return render(); }
   if (a === 'more') { const s = $('#setup'); s.hidden = !s.hidden; setupOpen = !s.hidden; if (setupOpen) s.scrollIntoView({behavior:'smooth'}); return; }
   if (a === 'mode') { pad.mode = b.dataset.m; pad.start = ''; pad.n = ''; pad.to = 0;
     pad.ea = pad.mode === 'run' ? String(it.full || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea'; }
@@ -1806,6 +1812,7 @@ function resultCsv() {          // 본사 변환용. PACKING LIST 를 만드는 
     job.items.forEach((it, i) => list[i].forEach(x => { const n = x.e - x.s + 1, inf = infoOf(it.order);
       rows.push([BUYERS[job.buyer], job.order || it.order, inf.po, it.kind, n > 1 ? '연속' : '낱박스', x.s, x.e, x.ea, n, n * x.ea, x.mix ? 'MIX' : '', job.date, inf.name, dest]); }));
   }
+  if (rows.length > 1 && accOf()) rows.push([BUYERS[job.buyer], job.order || (job.orders || []).join(', '), '', '', '부자재', '', '', '', accOf(), '', '', job.date, '', dest]);
   return rows.length > 1 ? '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
 // ---------- 서류 그림: 손으로 쓰던 배치(sheet.js). 드롭십은 이것을 PDF 로, SR PACKING LIST 는 엑셀로 보낸다 ----------
@@ -1827,7 +1834,7 @@ function sheetData() {
   const drop = job.mode === 'pack';
   const rows = drop ? job.items.filter(it => !it.gone).map(it => ({order:it.order, code:it.kind, qty:it.units, bpu:it.bpu,
     packs:it.packs.filter(p => p.units).sort((a, b) => a.ct - b.ct).map(p => ({ct:p.ct, ea:p.units * it.bpu}))})) : null;
-  return {buyer:title, orders, collection, po, date:job.date, drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
+  return {buyer:title, orders, collection, po, date:job.date, acc:accOf(), drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
 }
 async function pageImages() {
   return toImages(Sheet.draw(sheetData()));
@@ -1857,7 +1864,7 @@ function formHtml() {
     if (!idx.length) return;
     const list = idx.map(i => all.list[i]), use = new Set(list.flat().flatMap(e => Array.from({length:Math.max(0, e.e - e.s + 1)}, (_, c) => e.s + c)));
     try {                                  // 한 구좌짜리 작업처럼 그린다
-      job = {...full, orders:null, order:o, items:idx.map(i => full.items[i]), po:full.info[o]?.po || '', name:full.info[o]?.name || ''};
+      job = {...full, acc:0, orders:null, order:o, items:idx.map(i => full.items[i]), po:full.info[o]?.po || '', name:full.info[o]?.name || ''};
       const box = formOne({list, use});
       box.querySelectorAll('.page h1 small').forEach(el => el.textContent += ` · 합본 ${k + 1}/${full.orders.length} 구좌`);
       out.append(...box.children);
@@ -1867,7 +1874,8 @@ function formHtml() {
   pages.forEach((page, i) => { const ct = page.querySelector('.ct'), total = ct.querySelector('b');
     ct.firstChild.textContent = `${i ? '' : '컨테이너 '}총 카턴`;
     page.querySelector('.pno').textContent = `${i + 1} / ${pages.length} 장`;
-    total.textContent = i || !all.use.size ? 'C/T' : all.use.size + ' C/T'; });
+    total.textContent = i || !all.use.size ? 'C/T' : all.use.size + ' C/T';
+    if (!i) addAcc(page, accOf()); });
   return out;
 }
 function formOne(given) {
@@ -1933,6 +1941,7 @@ function formOne(given) {
   return box;
 
 }
+const addAcc = (page, n) => { if (n) page.querySelector('.ct b').insertAdjacentHTML('afterend', `<i class="acc">+ 부자재 ${n} C/T</i>`); };
 // 머리글: 앱에서 입력한 PO·컬렉션·작업일, 총 카턴
 function formHead(box, cartons) {
   box.querySelectorAll('.page').forEach((page, i) => {
@@ -1941,6 +1950,7 @@ function formHead(box, cartons) {
     if (job.po) f[2].textContent = job.po;
     f[3].textContent = job.date || '';
     if (!i && cartons) page.querySelector('.ct b').textContent = cartons + ' C/T';
+    if (!i) addAcc(page, accOf());
   });
 }
 async function formImages() {
@@ -1969,12 +1979,14 @@ async function documentParts() {
   return {parts, failed};
 }
 // 장마다 그림 한 장을 A4 에 꽉 채운 PDF
-function buildPdf(images) {
+// data = 본사 변환용 CSV. PDF 주석 줄로 넣으면 보이는 내용은 그대로이고 파일 하나만 보내면 된다
+function buildPdf(images, data) {
   const enc = new TextEncoder(), parts = [], offs = [];
   let size = 0;
   const push = x => { const b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); size += b.length; };
   const obj = (n, head, stream) => { offs[n] = size; push(`${n} 0 obj\n${head}`); if (stream) { push('\nstream\n'); push(stream); push('\nendstream'); } push('\nendobj\n'); };
   push('%PDF-1.4\n');
+  if (data) push(`%DCCSV:${btoa(Array.from(enc.encode(data), c => String.fromCharCode(c)).join(''))}\n`);
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
   obj(2, `<< /Type /Pages /Count ${images.length} /Kids [${images.map((_, i) => `${3 + i * 3} 0 R`).join(' ')}] >>`);
   images.forEach((im, i) => {
@@ -1994,8 +2006,9 @@ let ready = [], making = 0;                     // 미리보기를 여는 순간
 async function exportFiles() {
   const base = `프리컷패킹리스트_${(job.orders ? `${job.orders[0]}외${job.orders.length-1}` : job.order || who(job.label) || '결과').replace(/[\/:*?"<>|, ]+/g, '_')}_${String(job.date).split('/').map(x => x.padStart(2, '0')).join('')}`;
   const {parts, failed} = await documentParts(), images = parts.flatMap(p => p.images);
-  const files = [new File([buildPdf(images)], base + '.pdf', {type:'application/pdf'})];
-  const csv = resultCsv(); if (csv) files.push(new File([csv], base.replace('프리컷패킹리스트', '본사변환용') + '.csv', {type:'text/csv'}));
+  const csv = resultCsv();
+  const files = [new File([buildPdf(images, csv)], base + '.pdf', {type:'application/pdf'})];
+  if (csv) files.push(new File([csv], base.replace('프리컷패킹리스트', '본사변환용') + '.csv', {type:'text/csv'}));
   let notes = [...failed];
   if (hasPacking() && csv) {
     try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
@@ -2008,7 +2021,7 @@ async function exportFiles() {
   return files;
 }
 async function prepareFiles() {
-  const run = ++making; ready = []; sent = 0; agreed = false;
+  const run = ++making; ready = []; agreed = false;
   const save = $('#pbar [data-x=save]'), share = $('#pbar [data-x=share]');
   try {
     const files = await exportFiles(); if (run !== making) return;
@@ -2028,31 +2041,27 @@ const step = n => { const s = $('#steps'); if (s) s.innerHTML = ['① 박스 확
 const download = files => files.forEach((f, i) => setTimeout(() => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
 }, i * 700));
-// 카톡 보내기 버튼 하나로 순서대로: 첫 번째 누름 = PDF, 두 번째 누름 = CSV (휴대폰은 누를 때마다 한 번만 공유된다)
-let sent = 0, agreed = false;                                  // 0 = PDF 차례, 1 = CSV 차례, 2 = 둘 다 보냄
-function shareLabel() {
-  const b = $('#pbar [data-x=share]'); if (!b) return;
-  b.textContent = !ready[1] ? '카톡으로 보내기' : ['① 카톡: PDF', '② 카톡: CSV', '✓ 다시 보내기'][sent];
-}
+// 카톡으로는 PDF 하나만 보낸다. 본사 변환용 데이터는 PDF 안에 들어 있다 (ZIP·엑셀은 휴대폰 공유가 막혀 있다)
+let agreed = false;
+function shareLabel() { const b = $('#pbar [data-x=share]'); if (b) b.textContent = '카톡으로 보내기'; }
 const inApp = () => /KAKAOTALK|; wv\)|NAVER|Line\//i.test(navigator.userAgent);
 async function shareFiles() {
-  if (sent === 2) { sent = 0; return shareLabel(); }
-  if (!sent && !agreed) {
+  if (!agreed) {
     const left = sheetData().blocks.filter(b => !isChecked(b)).length;
     if (left) {
       if (!confirm(`아직 확인하지 않은 품목이 ${left}개 있습니다.\n그래도 보낼까요?`)) return;
       agreed = true;
       // 확인창에 오래 머물면 휴대폰이 공유를 막는다 -> 한 번 더 누르게 한다
-      if (navigator.userActivation && !navigator.userActivation.isActive) return shareHelp('<b>[① 카톡: PDF]</b> 를 한 번 더 눌러 주세요.');
+      if (navigator.userActivation && !navigator.userActivation.isActive) return shareHelp('<b>[카톡으로 보내기]</b> 를 한 번 더 눌러 주세요.');
     }
   }
-  const at = sent, file = ready[at], what = at ? 'CSV' : 'PDF';
+  const file = ready[0];
   let why = navigator.share ? '이 브라우저는 파일 공유를 받지 않습니다' : '이 브라우저에는 공유 기능이 없습니다';
   if (file && navigator.canShare?.({files:[file]})) {
     try {
       await navigator.share({files:[file]});
-      sent = ready[at + 1] && at === 0 ? 1 : 2; shareLabel(); step(sent === 2 ? 3 : 2);
-      shareHelp(sent === 1 ? 'PDF 를 보냈습니다. 이어서 <b>[② 카톡: CSV]</b> 를 눌러 같은 대화방에 보내 주세요.' : '다 보냈습니다. 카톡 대화방에 PDF 와 CSV 가 있는지 확인해 주세요.');
+      step(3);
+      shareHelp('보냈습니다. 카톡 대화방에 PDF 가 있는지 확인해 주세요.' + (ready[1] ? '<br>본사는 이 PDF 로 PACKING LIST 엑셀을 만듭니다.' : ''));
       return;
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -2060,8 +2069,8 @@ async function shareFiles() {
       why = `${e.name}: ${e.message}`;
     }
   }
-  download(ready.slice(at, at ? at + 1 : 2));
-  shareHelp(`${what} 를 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${ready.slice(at, at ? at + 1 : 2).map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
+  download([file]);
+  shareHelp(`PDF 를 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${esc(file.name)}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
 }
 // 안내는 사라지지 않게 (현장에서 캡처해 보낼 수 있도록)
 function shareHelp(html) {
@@ -2073,8 +2082,13 @@ function shareHelp(html) {
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-x]')?.dataset.x; if (!a || !ready.length) return;
   if (a === 'share') return shareFiles();
-  download(ready); step(2); toast('PDF·CSV' + (ready[2] ? '·엑셀' : '') + ' 을 다운로드 폴더에 저장했습니다');
+  saveZip();
 });
+async function saveZip() {                       // PDF·CSV·엑셀을 ZIP 하나로
+  const entries = await Promise.all(ready.map(async f => [f.name, new Uint8Array(await f.arrayBuffer())]));
+  const zip = new File([Packing.zip(entries)], ready[0].name.replace(/\.pdf$/, '.zip'), {type:'application/zip'});
+  download([zip]); step(2); toast('ZIP 1개를 다운로드 폴더에 저장했습니다');
+}
 
 // ---------- 받은 파일 알아보기 (고른 파일, 카카오톡에서 공유한 파일 공통) ----------
 async function takeFile(buf, name) {
@@ -2085,7 +2099,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-36';
+const VER = '1204-37';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -2180,7 +2194,7 @@ function toJson() {
 
 // ---------- 출력: PC 프로그램과 같은 A4 양식 ----------
 // ---------- 박스 확인: 실물 박스를 보며 품목별·박스번호별로 체크한 뒤 서류를 보낸다 ----------
-let view = 'check';                              // check=품목별, box=박스 번호순, paper=수기형태로 보기
+let view = 'check';                              // check=품목별, box=박스 번호순, paper=수기 패킹리스트, form=신규 양식
 const sig = b => b.lines.map(x => `${x.s}-${x.e}:${x.ea}`).join(',');
 const isChecked = b => job.checked?.[b.key] === sig(b);
 const ctRange = x => x.e > x.s ? `#${x.s} ~ ${x.e}` : `#${x.s}`;
@@ -2188,10 +2202,10 @@ function reviewHtml() {
   const data = sheetData(), {per, total} = Sheet.count(data.blocks);
   const done = data.blocks.filter(isChecked).length, all = data.blocks.length;
   const ea = data.blocks.reduce((s, b) => s + Sheet.sumEA(b.lines), 0);
-  let h = `<div class="rsum"><div><small>총 카턴</small><b>${total}</b></div><div><small>총 수량 EA</small><b>${ea.toLocaleString()}</b></div><div class="${done === all ? 'ok' : ''}"><small>확인</small><b>${done}/${all}</b></div></div>
+  let h = `<div class="rsum"><div><small>총 카턴</small><b>${total}</b>${data.acc ? `<small>+ 부자재 ${data.acc}</small>` : ''}</div><div><small>총 수량 EA</small><b>${ea.toLocaleString()}</b></div><div class="${done === all ? 'ok' : ''}"><small>확인</small><b>${done}/${all}</b></div></div>
     <div class="rhead">${esc([data.buyer, data.orders, data.collection, data.po ? 'PO ' + data.po : ''].filter(Boolean).join(' · '))}</div>
-    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '보낼 PDF 보기']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-  if (view === 'paper') return h + '<div class="paper" id="paper"><p>그림을 만드는 중…</p></div>';
+    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '수기 패킹리스트'], ...(hasPacking() ? [['form', '신규 양식']] : [])].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+  if (view === 'paper' || view === 'form') return h + '<div class="paper" id="paper"><p>그림을 만드는 중…</p></div>';
   if (view === 'box') {
     const boxes = new Map();
     data.blocks.forEach(b => b.lines.forEach(x => { for (let c = x.s; c <= x.e && c - x.s < 3000; c++) (boxes.get(c) || boxes.set(c, []).get(c)).push({b, ea:x.ea}); }));
@@ -2222,10 +2236,11 @@ function reviewHtml() {
 async function showReview(keep) {
   const y = scrollY;
   $('#review').innerHTML = reviewHtml();
-  if (view === 'paper') {
-    try { const {parts, failed} = await documentParts(), box = $('#paper');
-      if (box) box.innerHTML = failed.map(f => `<div class="warn">${esc(f)}</div>`).join('') + parts.map(p => `<p><b>${p.name}</b> · ${p.images.length}장</p>` + p.images.map((im, i) => `<img src="${im.url}" alt="${p.name} ${i + 1}쪽">`).join('')).join(''); }
-    catch (e) { $('#paper').innerHTML = `<div class="warn">${esc(e.message)}</div>`; }
+  if (view === 'paper' || view === 'form') {
+    const shown = view, put = html => { const box = $('#paper'); if (box && view === shown) box.innerHTML = html; };
+    try { const images = shown === 'paper' ? await pageImages() : toImages(await formImages());
+      put(images.map((im, i) => `<img src="${im.url}" alt="${i + 1}쪽">`).join('') || '<p>입력한 수량이 없습니다.</p>'); }
+    catch (e) { put(`<div class="warn">${esc(e.message)}</div>`); }
   }
   scrollTo(0, keep ? y : 0);
 }
@@ -2344,7 +2359,7 @@ document.addEventListener('change', async e => {
     it.join = 0; }
   else if (t.dataset.r !== undefined) job.items[tab].rows[+t.dataset.r][t.dataset.k] = t.value.replace(/\D/g,'');
   else if (t.dataset.oi) infoOf(t.dataset.o)[t.dataset.oi] = t.value.trim();
-  else if (t.dataset.j) { const k = t.dataset.j; job[k] = k==='start0' ? (+t.value || job.start0) : t.value.trim();
+  else if (t.dataset.j) { const k = t.dataset.j; job[k] = k==='start0' ? (+t.value || job.start0) : k==='acc' ? (+t.value.replace(/\D/g,'') || 0) : t.value.trim();
     if (k==='start0' && !job.items.some(x=>x.packs.length)) job.boxes = [job.start0]; }
   else return;
   save();
