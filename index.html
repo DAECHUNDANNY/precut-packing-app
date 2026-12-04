@@ -91,6 +91,7 @@ label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .seg button{height:42px;border:2px solid #cdd3df;background:#fff;border-radius:10px;font-weight:800;font-size:16px}
 .seg button.on{background:#14213d;border-color:#14213d;color:#fff}
+.keypad .seg{grid-template-columns:1fr 1fr}
 .fields{display:flex;gap:6px;margin-top:6px}
 .num{flex:1;border:2px solid #cdd3df;background:#fff;border-radius:10px;height:52px;line-height:1.15}
 .num small{display:block;font-size:11px;color:#667}.num b{font-size:24px;font-variant-numeric:tabular-nums}
@@ -103,6 +104,14 @@ label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .keys button:active{background:#cdd3df}
 .add{width:100%;height:52px;margin-top:6px;border:0;border-radius:12px;background:#e8590c;color:#fff;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
 .add:disabled{background:#c4c9d3}
+/* 작은 휴대폰: 숫자판이 화면을 다 가리지 않게 */
+@media screen and (max-width:699px) and (max-height:760px){
+  .keypad{padding:5px 8px calc(5px + env(safe-area-inset-bottom))}
+  .keypad .together,.keypad .pick{min-height:36px;margin-bottom:4px;font-size:15px}.keypad .together small{display:inline;margin-left:6px;font-size:12px}.keypad .pick br{display:none}
+  .keypad .seg button{height:34px}.keypad .fields{margin-top:4px}.keypad .num{height:42px}.keypad .num b{font-size:19px}.keypad .num small{font-size:11px}
+  .keypad .quick{margin-top:4px}.keypad .quick button{min-height:30px}.keypad .mixinfo{padding:3px;font-size:13.5px}
+  .keypad .keys{gap:4px;margin-top:4px}.keypad .keys button{height:34px;font-size:20px}.keypad .add{height:42px;margin-top:4px}
+}
 .files{padding:6px 12px}
 .frow{display:flex;align-items:center;gap:10px;padding:8px 0}
 .frow+.frow{border-top:1px solid #eef0f4}
@@ -181,6 +190,11 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .find input{width:100%;height:50px;border:2px solid #cdd3df;border-radius:12px;padding:0 12px;font-size:18px;margin:2px 0 10px}
 .paper img{display:block;width:100%;margin-bottom:10px;box-shadow:0 1px 4px #0003}
 @media print{#review{max-width:none;padding:0}.rsum,.rhead,.rtabs{display:none}.paper img{margin:0;box-shadow:none;page-break-after:always}}
+.mate{display:block;font-size:14px;font-weight:700;color:#c8102e;overflow-wrap:anywhere}
+.jrow{display:flex;gap:6px}.jrow .together{flex:1;min-width:0}.pick{min-height:44px;margin-bottom:6px;padding:2px 12px;border:2px solid #14213d;background:#fff;border-radius:12px;font-weight:800;font-size:15px;color:#14213d;line-height:1.25}.pick:only-child{flex:1}
+.together{display:block;width:100%;min-height:52px;margin-bottom:6px;border:2px solid #e8590c;background:#fee500;border-radius:12px;font-weight:800;font-size:17px;color:#14213d}
+.together small{display:block;font-size:13.5px;font-weight:700;color:#556;overflow-wrap:anywhere}.together.on{background:#e8590c;color:#fff}
+.mixinfo{font-size:15px;text-align:center;padding:6px 4px;color:#445;overflow-wrap:anywhere}.mixinfo.on{color:#c8102e;font-weight:800}
 /* ---------- 태블릿 (갤럭시 탭 세로·가로) ---------- */
 @media screen and (min-width:700px){
   #app{max-width:1180px}
@@ -1627,32 +1641,57 @@ const bottom = (left, cts, extra, ready) => `<div class="bottom"><div class="in"
 let pad = {mode:'run', field:'n', ea:'', n:'', start:'', to:0, key:''};
 const KIND = {run:'연속', one:'낱박스', join:'합포'};
 function rowsOf(it) { return it.rows ||= []; }
-const lastCt = it => Math.max(0, ...rowsOf(it).filter(r => !r.j).map(r => +(r.e || r.s) || 0));
+// 합포 줄 중에서는 새 번호로 만든 박스(own)만 번호 순서에 넣는다. 남의 박스에 담은 줄은 빼야 다음 번호가 안 튄다
+const lastCt = it => Math.max(0, ...rowsOf(it).filter(r => !r.j || (r.own && !r.far)).map(r => +(r.e || r.s) || 0));
 // 이 품목의 다음 카턴 번호: 이어서, 처음이면 100단위(또는 이어서)
 function nextNo(i) {
+  let n = baseNo(i);
+  while (job.items.some(x => rowsOf(x).some(r => n >= +r.s && n <= +(r.e || r.s)))) n++;
+  return n;
+}
+function baseNo(i) {
   const it = job.items[i], own = lastCt(it);
   if (own) return own + 1;
   const all = Math.max(0, ...job.items.map(lastCt));
   if (!all) return job.start0;
+  if (job.buyer === 'riley' && rowsOf(it).some(r => r.j && +r.s === all)) return all + 1;   // 앞 박스에 이어 담았으면 다음 번호
   const prev = job.items.find(x => lastCt(x) === all);
   if (job.step === 'seq' || (it.small && prev?.small)) return all + 1;
   return Math.floor((all - 1) / 100 + 1) * 100 + 1;
 }
 const total = it => rowsOf(it).reduce((s, r) => s + ((+r.e || +r.s) - (+r.s) + 1) * (+r.ea || 0), 0);
-// 합포 상대: 낱박스들 (최근 것부터)
-function joinTargets() {
-  const seen = new Map();
-  job.items.forEach((it, i) => rowsOf(it).forEach(r => { const s = +r.s, e = +(r.e || r.s); if (s === e && i !== tab && !seen.has(s)) seen.set(s, job.orders && it.order !== job.items[tab].order ? `${it.name} · ${it.order}` : it.name); }));
-  return [...seen].sort((a, b) => b[0] - a[0]).slice(0, 4);
+// 카톤 번호가 들어 있는 줄들 (연속 박스 안 번호 포함)
+const inBox = ct => job.items.flatMap((it, i) => rowsOf(it).filter(r => ct >= +r.s && ct <= +(r.e || r.s)).map(r => ({it, i, r})));
+const boxName = x => job.orders && x.it.order !== job.items[tab].order ? `${x.it.name}·${x.it.order}` : x.it.name;
+const partners = ct => [...new Set(inBox(ct).filter(x => x.i !== tab).map(boxName))].join(', ');
+// 같이 담을 박스 = 다른 품목의 덜 찬 박스. 목록에서 바로 앞 품목 것을 먼저, 없으면 번호가 가장 뒤인 것
+function openBox() {
+  const found = job.items.flatMap((it, i) => i === tab ? [] : rowsOf(it)
+    .filter(r => +r.s === +(r.e || r.s) && (r.j || !it.full || +r.ea < +it.full))
+    .map(r => ({ct:+r.s, i})));
+  const free = found.filter(x => !inBox(x.ct).some(y => y.i === tab));
+  const before = free.filter(x => x.i < tab);
+  return (before.length ? before : free).sort((a, b) => b.i - a.i || b.ct - a.ct)[0]?.ct || 0;
+}
+const inRun = ct => inBox(ct).some(x => +(x.r.e || x.r.s) > +x.r.s);          // 연속 박스는 꽉 찬 박스라 합포할 수 없다
+const oddEA = (it, ea) => job.buyer === 'andover' && it.bpu > 1 && ea % it.bpu !== 0;
+// 추가하기 전에 물어볼 것
+function addWarnings(it, p) {
+  const out = [];
+  if (oddEA(it, p.ea)) out.push(`${it.name} 은 ${it.bpu}개가 1 UNIT 입니다. ${p.ea} EA 는 나눠지지 않습니다.`);
+  if (!p.j) { const e = +(p.e || p.s), used = [];
+    for (let c = +p.s; c <= e && used.length < 4; c++) if (inBox(c).length) used.push('#' + c);
+    if (used.length) out.push(`이미 쓴 카톤 번호입니다: ${used.join(', ')}\n(같이 담은 것이면 취소하고 [번호 지정]을 쓰세요)`); }
+  return out;
 }
 function resetPad() {
   const it = job.items[tab];
-  pad = {mode:'run', field:'n', ea:String(it.full || ''), n:'', start:'', to:0, key:job.id + '|' + tab + '|' + it.kind};
+  pad = {mode:'run', field:'n', ea:String(it.full || ''), n:'', start:'', to:'', key:job.id + '|' + tab + '|' + it.kind};
   if (!pad.ea) pad.field = 'ea';
 }
 function pending() {
   const ea = +pad.ea || 0, start = +pad.start || nextNo(tab);
-  if (pad.mode === 'join') return pad.to && ea ? {s:pad.to, e:'', ea, mix:true, j:1} : null;
+  if (pad.mode === 'join') { const to = +pad.to || (pad.pick ? 0 : nextNo(tab)); return ea && to && !inRun(to) ? {s:to, e:'', ea, mix:true, j:1, ...(inBox(to).length ? {} : {own:1, ...(to !== nextNo(tab) ? {far:1} : {})})} : null; }
   const n = pad.mode === 'run' ? (+pad.n || 0) : 1;
   if (!ea || !n || n > 2000) return null;
   return {s:start, e:n > 1 ? start + n - 1 : '', ea, mix:false};
@@ -1674,14 +1713,17 @@ function viewCount() {
       <span class="plan">계획 ${plan.toLocaleString()} EA<br><b class="${left < 0 ? 'over' : ''}">${left > 0 ? '남은 ' + left.toLocaleString() : left < 0 ? '+' + (-left).toLocaleString() + ' 초과' : '계획 완료'}</b></span></div>
       <div class="bar"><i style="width:${plan ? Math.min(100, sum / plan * 100) : 0}%"></i></div><div class="got">입력 <b>${sum.toLocaleString()}</b> EA</div>`;
   h += rowsOf(it).map((r, k) => { const n = (+r.e || +r.s) - +r.s + 1;
-    return `<div class="line"><span class="tag2 ${r.j ? 'j' : ''}">${r.j ? '합포' : n > 1 ? '연속' : '낱박스'}</span><span class="no">#${r.s}${n > 1 ? '~' + r.e : ''}</span><span class="q">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
+    const mate = n === 1 ? partners(+r.s) : '';              // 같은 번호를 쓰는 다른 품목 = MIX
+    return `<div class="line"><span class="tag2 ${r.j || mate ? 'j' : ''}">${mate ? 'MIX' : r.j ? '합포' : n > 1 ? '연속' : '낱박스'}</span><span class="no">#${r.s}${n > 1 ? '~' + r.e : ''}${mate ? `<small class="mate">+ ${esc(mate)}</small>` : ''}</span><span class="q">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
     || '<div class="hint">아래 숫자판으로 수량을 넣고 [추가]를 누르면 카턴 번호가 자동으로 붙습니다.</div>';
   problems(entries().list).forEach(p => h += `<div class="warn">${p}</div>`);
   h += `<div class="chips"><button data-q="next">다음 품목 →</button><button data-q="more">작업 설정</button>${job.buyer === 'riley' ? `<button data-q="acc">${job.acc ? `부자재 ${job.acc} C/T` : '＋ 부자재 카톤'}</button>` : ''}</div></div><div id="setup" hidden>${common()}<div class="chips"><button data-a="delitem">이 품목 빼기</button></div></div></div>`;
   // 숫자판
-  const p = pending(), box = (f, label) => `<button class="num ${pad.field === f ? 'on' : ''}" data-q="field" data-f="${f}"><small>${label}</small><b>${pad[f] || (f === 'start' ? nextNo(tab) : '–')}</b></button>`;
+  const p = pending(), box = (f, label) => `<button class="num ${pad.field === f ? 'on' : ''}" data-q="field" data-f="${f}"><small>${label}</small><b>${pad[f] || (f === 'start' || (f === 'to' && !pad.pick) ? nextNo(tab) : '–')}</b></button>`;
   const full = +pad.ea || 0;
-  h += `<div class="keypad"><div class="seg">${Object.entries(KIND).map(([k, v]) => `<button data-q="mode" data-m="${k}" class="${pad.mode === k ? 'on' : ''}">${v}</button>`).join('')}</div>`;
+  const open = openBox();
+  h += `<div class="keypad">${pad.mode === 'join' ? `<button class="together on" data-q="mode" data-m="run">같이 담는 중 · 누르면 취소 ✕</button>`
+    : `<div class="jrow">${open ? `<button class="together" data-q="mode" data-m="join">＋ #${open} 에 같이 담기<small>${esc(partners(open))}</small></button>` : ''}<button class="pick" data-q="mode" data-m="join" data-pick="1">${open ? '번호<br>지정' : '번호 지정해 합포'}</button></div><div class="seg">${Object.entries(KIND).filter(([k]) => k !== 'join').map(([k, v]) => `<button data-q="mode" data-m="${k}" class="${pad.mode === k ? 'on' : ''}">${v}</button>`).join('')}</div>`}`;
   if (pad.mode === 'run') {
     h += `<div class="fields">${box('ea', '박스당 EA')}${box('n', '박스 수')}${box('start', '시작 카턴')}</div>`;
     if (full && left >= full) h += `<div class="quick"><button data-q="fill" data-n="${Math.floor(left / full)}">계획대로 ${Math.floor(left / full)}박스</button></div>`;
@@ -1689,11 +1731,12 @@ function viewCount() {
     h += `<div class="fields">${box('ea', '이 박스 EA')}${box('start', '카턴 번호')}</div>`;
     if (left > 0) h += `<div class="quick"><button data-q="rest" data-n="${left}">남은 계획 ${left} EA</button></div>`;
   } else {
-    const t = joinTargets();
-    h += `<div class="fields">${box('ea', '담은 EA')}</div><div class="quick">${t.length ? t.map(([c, name]) => `<button data-q="to" data-n="${c}" class="${pad.to === c ? 'on' : ''}">#${c}<small>${esc(name)}</small></button>`).join('') : '<span>합칠 박스가 없습니다. 다른 품목의 낱박스를 먼저 넣으세요.</span>'}</div>`;
+    const to = +pad.to || (pad.pick ? 0 : nextNo(tab)), mate = to ? partners(to) : '';
+    h += `<div class="fields">${box('to', '카톤 번호')}${box('ea', '담은 EA')}</div>
+      <div class="mixinfo ${mate || (to && inRun(to)) ? 'on' : ''}">${to && inRun(to) ? `#${to} 은 연속(꽉 찬) 박스라 담을 수 없습니다` : mate ? `#${to} = ${esc(mate)} 와 <b>MIX</b>` : to ? `#${to} 에는 아직 다른 품목이 없습니다. 번호를 확인하세요` : '같이 담을 카톤 번호를 넣으세요'}</div>`;
   }
   h += `<div class="keys">${[1,2,3,4,5,6,7,8,9,'⌫',0,'→'].map(k => `<button data-q="key" data-k="${k}">${k}</button>`).join('')}</div>
-    <button class="add" data-q="add" ${p ? '' : 'disabled'}>${p ? `추가  #${p.s}${p.e ? '~' + p.e : ''} · ${p.ea}${p.e ? ' × ' + (p.e - p.s + 1) : ''} EA` : '수량을 입력하세요'}</button></div>`;
+    <button class="add" data-q="add" ${p ? '' : 'disabled'}>${p ? `${p.j && partners(p.s) ? 'MIX ' : ''}추가  #${p.s}${p.e ? '~' + p.e : ''} · ${p.ea}${p.e ? ' × ' + (p.e - p.s + 1) : ''} EA` : pad.mode === 'join' && pad.pick && !pad.to ? '카톤 번호를 넣으세요' : pad.mode === 'join' && inRun(+pad.to || nextNo(tab)) ? '다른 번호를 넣으세요' : '수량을 입력하세요'}</button></div>`;
   const sameJob = shown === job.id;
   const scroll = sameJob ? scrollY : 0, left0 = sameJob ? ($('.tabs')?.scrollLeft || 0) : 0;
   $('#app').innerHTML = h;
@@ -1720,11 +1763,12 @@ document.addEventListener('click', e => {
   if (a === 'next') { tab = (tab + 1) % job.items.length; if (job.orders && job.items[tab].order !== it.order) toast(`다음 구좌 ${job.items[tab].order}`); }
   if (a === 'acc') { const n = ask('남은 부자재를 담은 추가 카톤 수 (없으면 0)', job.acc || ''); if (n === null) return; job.acc = +n.replace(/\D/g, '') || 0; save(); return render(); }
   if (a === 'more') { const s = $('#setup'); s.hidden = !s.hidden; setupOpen = !s.hidden; if (setupOpen) s.scrollIntoView({behavior:'smooth'}); return; }
-  if (a === 'mode') { pad.mode = b.dataset.m; pad.start = ''; pad.n = ''; pad.to = 0;
-    pad.ea = pad.mode === 'run' ? String(it.full || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea'; }
+  if (a === 'mode') { pad.mode = b.dataset.m; pad.start = ''; pad.n = ''; pad.to = '';
+    pad.ea = pad.mode === 'run' ? String(it.full || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea';
+    pad.pick = !!b.dataset.pick; if (pad.mode === 'join') { pad.to = pad.pick ? '' : String(openBox() || ''); if (pad.pick) pad.field = 'to'; } }
   if (a === 'field') { pad.field = b.dataset.f; pad[pad.field] = ''; }
   if (a === 'key') {
-    const k = b.dataset.k, order = pad.mode === 'run' ? ['ea', 'n'] : ['ea'];
+    const k = b.dataset.k, order = pad.mode === 'run' ? ['ea', 'n'] : pad.mode === 'join' ? ['to', 'ea'] : ['ea'];
     if (k === '→') pad.field = order[(order.indexOf(pad.field) + 1) % order.length] || 'ea';
     else if (k === '⌫') pad[pad.field] = pad[pad.field].slice(0, -1);
     else if (pad[pad.field].length < 5) pad[pad.field] += k;
@@ -1732,22 +1776,27 @@ document.addEventListener('click', e => {
   }
   if (a === 'fill') pad.n = b.dataset.n;
   if (a === 'rest') pad.ea = b.dataset.n;
-  if (a === 'to') pad.to = +b.dataset.n;
   if (a === 'add') {
     const p = pending(); if (!p) return;
-    rowsOf(it).push(p); buzz();
+    const ask2 = addWarnings(it, p);
+    if (ask2.length && !confirm(ask2.join('\n\n') + '\n\n그래도 추가할까요?')) return;
+    // 5) 같은 품목을 같은 박스에 또 담으면 한 줄로 합친다
+    const same = p.j && rowsOf(it).find(r => +r.s === p.s && +(r.e || r.s) === p.s);
+    if (same) same.ea = +same.ea + p.ea; else rowsOf(it).push(p);
+    buzz();
     if (pad.mode === 'run') { it.full = p.ea; memory[job.buyer + '|' + (it.size || '') + '|' + it.name] = p.ea; ls.set(KEY + '-full', memory); }
-    toast(`#${p.s}${p.e ? '~' + p.e : ''} 추가`); const was = pad.mode; resetPad(); save();
+    toast(same ? `#${p.s} 에 합쳐 ${same.ea} EA` : `#${p.s}${p.e ? '~' + p.e : ''} 추가`); const was = pad.mode; resetPad(); save();
     if (was === 'run') { pad.mode = 'one'; pad.ea = ''; pad.field = 'ea'; }   // 연속 다음은 보통 남은 낱박스
   }
   if (a === 'del') {
     const before = JSON.stringify(job.items), at = job.id;
     const r = rowsOf(it)[i];
-    const linked = !r.j && !r.e ? job.items.flatMap(x => rowsOf(x).filter(y => y.j && +y.s === +r.s).map(y => [x, y])) : [];
+    const linked = !r.j ? job.items.flatMap(x => rowsOf(x).filter(y => y.j && +y.s >= +r.s && +y.s <= +(r.e || r.s)).map(y => [x, y])) : [];
     if (linked.length && !confirm(`#${r.s} 박스에 합포한 줄이 ${linked.length}개 있습니다.
 함께 지울까요?`)) return;
     linked.forEach(([x, y]) => x.rows.splice(x.rows.indexOf(y), 1));
     rowsOf(it).splice(rowsOf(it).indexOf(r), 1);
+    if (r.j && r.own) { const next = inBox(+r.s).find(x => x.r.j); if (next) next.r.own = 1; }   // 번호를 처음 만든 줄을 지우면 남은 줄이 이어받는다
     toast(`#${r.s || ''} 줄을 삭제했습니다`, () => { if (job?.id !== at) return; job.items = JSON.parse(before); save(); render(); });
   }
   if (a === 'pdf') return checkedPreview();
@@ -1766,6 +1815,10 @@ function check() {
     const plan = job.mode === 'pack' ? it.units * it.bpu : planEA(it), d = sumEA(list[i]) - plan;
     if (plan && d) diff.push(`${label(it)}: 계획 ${plan.toLocaleString()} → ${sumEA(list[i]).toLocaleString()} EA (${d > 0 ? '+' : ''}${d.toLocaleString()})`);
   });
+  // 합포라고 적었는데 같은 번호의 다른 품목이 없는 박스 (번호를 잘못 적었을 수 있다)
+  const alone = [...new Set(job.items.flatMap(it => (it.rows || []).filter(r => r.j && new Set(inBox(+r.s).map(x => x.i)).size < 2).map(r => '#' + r.s)))];
+  job.items.forEach((it, i) => { const bad = list[i].filter(x => oddEA(it, x.ea)); if (bad.length) stop.push(`${label(it)}: ${bad.slice(0, 3).map(x => '#' + x.s + ' ' + x.ea + 'EA').join(', ')} 는 ${it.bpu}개 단위가 아닙니다`); });
+  if (job.mode !== 'pack' && alone.length) stop.push(`합포 상대가 없는 박스: ${alone.slice(0, 6).join(', ')} (번호를 확인하세요)`);
   return {stop, diff};
 }
 function checkedPreview() {
@@ -2109,7 +2162,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-38';
+const VER = '1204-42';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -2334,7 +2387,10 @@ document.addEventListener('click', async e => {
     const o = job.orders ? job.items[tab]?.order || job.orders[0] : job.order;
     const at = job.orders ? job.items.map(x => x.order).lastIndexOf(o) + 1 || job.items.length : job.items.length;
     job.items.splice(at, 0, {...makeItem(job.buyer, o, kind.toUpperCase(), q), added:true}); tab = at; }
-  if (a==='mode') job.mode = job.mode==='pack' ? 'count' : 'pack';
+  if (a==='mode') {
+    // 두 방식의 입력값은 따로 남는다. 지워진 줄 알거나, 안 보이는 채로 서류를 보내지 않게 알린다
+    if (entries().list.some(l => l.length) && !confirm('지금 방식으로 넣은 수량은 바꾼 화면과 서류에 나오지 않습니다.\n(지워지지 않고, 되돌아오면 다시 보입니다)\n\n바꿀까요?')) return;
+    job.mode = job.mode==='pack' ? 'count' : 'pack'; }
   if (a==='del') { if (!confirm('이 작업을 삭제할까요?')) return; delete jobs[job.id]; ls.set(KEY, jobs); return home(); }
   if (a==='seen') job.changes = [];
   if (a==='box') box = i;
