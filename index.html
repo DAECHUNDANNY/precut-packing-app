@@ -470,7 +470,103 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
   }
   const sumEA = lines => lines.reduce((s, x) => s + (x.e - x.s + 1) * x.ea, 0);
 
+  // ---------- 드롭십: 주간 프리컷 리스트에 손으로 표시하던 모양 ----------
+  // data = {drop:true, label, buyer, po, collection, date, blank, list:[{order, code, qty, bpu, packs:[{ct, ea}]}]}
+  //   수량 앞 ✓ · 같은 박스에 담은 줄은 빨간 괄호로 묶어 #번호 · 나눠 담은 품목은 수량에 ○ 치고 #번호별 EA
+  function drawDrop(data) {
+    const pages = [], X = [50, 270, 480, 860, 1000], RIGHT = 1190;   // 거래처 | 오더 | 품목 | 수량 | 박스 표시
+    const total = new Set(data.list.flatMap(r => r.packs.map(p => p.ct))).size;
+    let c, y, top;
+    const text = (t, x, ty, size, {color = INK, align = 'left', bold = true, max} = {}) => {
+      c.fillStyle = color; c.textAlign = align; c.textBaseline = 'alphabetic';
+      let s = size; c.font = `${bold ? 700 : 400} ${s}px ${FONT}`;
+      while (max && s > 14 && c.measureText(t).width > max) c.font = `${bold ? 700 : 400} ${--s}px ${FONT}`;
+      c.fillText(t, x, ty);
+    };
+    const line = (x1, y1, x2, y2, w = 2, color = INK) => { c.strokeStyle = color; c.lineWidth = w; c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
+    const wrap = (t, size, max) => {
+      c.font = `700 ${size}px ${FONT}`;
+      const out = [''];
+      String(t).split(/(?<=[ ,\/-])/).forEach(word => { if (out.at(-1) && c.measureText(out.at(-1) + word).width > max) out.push(''); out[out.length - 1] += word; });
+      return out;
+    };
+    function page() {
+      const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+      pages.push(canvas); c = canvas.getContext('2d');
+      c.fillStyle = '#fff'; c.fillRect(0, 0, W, H);
+      y = 92;
+      wrap(data.buyer, 46, W - 120).forEach(l => { text(l, 50, y, 46); y += 56; });
+      const second = [data.po ? 'PO #' + data.po : '', data.collection].filter(Boolean).join('      ');
+      if (second) wrap(second, 30, W - 120).forEach(l => { text(l, 50, y, 30); y += 42; });
+      y += 6; top = y;
+      line(X[0], y, X[4], y, 3);
+    }
+    // 한 장이 끝나면: 세로줄과 거래처 칸
+    function close() {
+      [X[0], X[1], X[2], X[3], X[4]].forEach(x => line(x, top, x, y));
+      line(X[0], y, X[4], y, 3);
+      const words = wrap(data.label, 30, X[1] - X[0] - 20);
+      words.forEach((l, i) => text(l.trim(), (X[0] + X[1]) / 2, (top + y) / 2 - (words.length - 1) * 20 + i * 40 + 10, 30, {align: 'center', max: 205}));
+    }
+    // 같은 박스 하나에만 담은 줄이 이어지면 한 묶음
+    const groups = [];
+    data.list.forEach(r => {
+      const one = r.packs.length === 1 ? r.packs[0].ct : null, last = groups.at(-1);
+      if (one !== null && last && last.ct === one) last.rows.push(r); else groups.push({ct:one, rows:[r]});
+    });
+    const rowH = r => r.packs.length > 1 ? Math.max(56, r.packs.length * 42 + 14) : 56;
+    const END = H - 330;                       // 아래 날짜·C/T 상자 자리
+    page();
+    groups.forEach(g => {
+      let part = [];
+      const flush = () => {
+        if (!part.length) return;
+        const a = part[0].y, b = part.at(-1).y + part.at(-1).h;
+        if (g.ct !== null) {                   // 괄호 + #번호
+          c.strokeStyle = RED; c.lineWidth = 4; c.beginPath();
+          c.moveTo(X[4] + 14, a + 6); c.quadraticCurveTo(X[4] + 44, (a + b) / 2, X[4] + 14, b - 6); c.stroke();
+          line(X[4], a, RIGHT, a, 3, RED); line(X[4], b, RIGHT, b, 3, RED);
+          text('#' + g.ct, X[4] + 48, (a + b) / 2 + 15, 44, {color: RED, max: 140});
+        }
+        part = [];
+      };
+      g.rows.forEach(r => {
+        const h = rowH(r);
+        if (y + h > END) { flush(); close(); page(); }
+        const mid = y + h / 2 + 11, packed = r.packs.reduce((s, p) => s + p.ea, 0), want = r.qty * (r.bpu || 1);
+        text(r.order, (X[1] + X[2]) / 2, mid, 28, {align: 'center', max: 195});
+        text(r.code, (X[2] + X[3]) / 2, mid, 30, {align: 'center', max: 362});
+        text(num(r.qty), X[4] - 18, mid, 32, {align: 'right'});
+        // 다 담았으면 ✓, 아니면 수량 앞에 모자란 내용을 적는다
+        if (packed && packed >= want) text('✓', X[3] + 22, mid, 36, {color: RED});
+        else if (!data.blank) text(packed ? `${num(packed)}EA만` : '미포장', X[3] + 8, mid - 3, 20, {color: RED, max: 74});
+        if (r.packs.length > 1) {
+          c.strokeStyle = RED; c.lineWidth = 4; c.beginPath(); c.ellipse(X[4] - 34, mid - 11, 34, 24, 0, 0, 2 * Math.PI); c.stroke();
+          r.packs.forEach((p, i) => text(`#${p.ct}  ${num(p.ea)}EA`, X[4] + 14, y + (h - r.packs.length * 42) / 2 + i * 42 + 32, 30, {color: RED, max: RIGHT - X[4] - 16}));
+          line(X[4], y, RIGHT, y, 3, RED); line(X[4], y + h, RIGHT, y + h, 3, RED);
+        }
+        line(X[1], y + h, X[4], y + h);
+        part.push({y, h});
+        y += h;
+      });
+      flush();
+    });
+    close();
+    const sum = `${num(total)} C/T`;
+    text(data.date || '', 190, y + 130, 72, {color: RED, align: 'center'});
+    c.strokeStyle = RED; c.lineWidth = 6; c.strokeRect(360, y + 55, 330, 110);
+    text(data.blank || !total ? 'C/T' : sum, data.blank || !total ? 660 : 525, y + 132, 62, {color: RED, align: data.blank || !total ? 'right' : 'center', max: 310});
+    pages.forEach((canvas, n) => {
+      c = canvas.getContext('2d');
+      text(`${n + 1} / ${pages.length} 장`, W / 2, H - 48, 34, {color: RED, align: 'center'});
+      c.strokeStyle = RED; c.lineWidth = 3; c.beginPath();
+      if (c.roundRect) { c.roundRect(W / 2 - 100, H - 88, 200, 56, 28); c.stroke(); }
+    });
+    return pages;
+  }
+
   function draw(data) {
+    if (data.drop) return drawDrop(data);
     const pages = [], {per, total} = count(data.blocks);
     const onPage = [], seen = new Set();          // 장마다 박스 합계 (오른쪽 빨간 숫자의 합)
     const tally = n => { onPage[pages.length - 1] = (onPage[pages.length - 1] || 0) + n; };
@@ -1418,7 +1514,12 @@ function sheetData() {
   const orders = job.orders ? job.orders.join(', ') : job.order || [...new Set(job.items.flatMap(i => i.order.split(/[,\s]+/)))].filter(Boolean).join(', ');
   const po = job.orders ? '' : job.po, collection = job.orders ? '' : job.name;
   const buyerName = job.maker ? 'Makower' : BUYERS[job.buyer];
-  return {buyer:job.drop ? `${buyerName} 드롭십 ${who(job.label)}` : buyerName, orders, collection, po, date:job.date, compact:job.mode === 'pack', blocks};
+  const title = job.drop ? `${buyerName} 드롭십 ${who(job.label)}` : buyerName;
+  // 드롭십 담기는 주간 리스트에 표시하던 모양으로: 안 담은 줄도 모두 보여 준다
+  const drop = job.mode === 'pack';
+  const rows = drop ? job.items.filter(it => !it.gone).map(it => ({order:it.order, code:it.kind, qty:it.units, bpu:it.bpu,
+    packs:it.packs.filter(p => p.units).sort((a, b) => a.ct - b.ct).map(p => ({ct:p.ct, ea:p.units * it.bpu}))})) : null;
+  return {buyer:title, orders, collection, po, date:job.date, drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
 }
 async function pageImages() {
   return Sheet.draw(sheetData()).map(c => {
@@ -1529,7 +1630,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-29';
+const VER = '1204-30';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>

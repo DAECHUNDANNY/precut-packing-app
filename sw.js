@@ -1,4 +1,4 @@
-const C='precut-e7e809e7';
+const C='precut-3c9a6dd8';
 const F=['./','index.html','manifest.webmanifest','icon192.png','icon512.png'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==C&&x!=='precut-inbox').map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
