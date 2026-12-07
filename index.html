@@ -195,6 +195,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
 .jrow.many .together{padding:0 2px;font-size:16px}.jrow.many .together small{display:block;margin:0;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .together{display:block;width:100%;min-height:52px;margin-bottom:6px;border:2px solid #e8590c;background:#fee500;border-radius:12px;font-weight:800;font-size:17px;color:#14213d}
 .together small{display:block;font-size:13.5px;font-weight:700;color:#556;overflow-wrap:anywhere}.together.on{background:#e8590c;color:#fff}
+.startrow{align-items:center}.startrow span{flex:none;font-size:13px;color:#445;font-weight:700}.startrow button.on{background:#fff0e6;border-style:solid}
 .mixinfo{font-size:15px;text-align:center;padding:6px 4px;color:#445;overflow-wrap:anywhere}.mixinfo.on{color:#c8102e;font-weight:800}
 /* ---------- 태블릿 (갤럭시 탭 세로·가로) ---------- */
 @media screen and (min-width:700px){
@@ -1654,12 +1655,26 @@ function nextNo(i) {
 const SIZE_ORDER = ['5', '10', '1S', '2S', '3S', 'FQ', 'F8'];
 const groupOf = it => job.buyer === 'riley' && it.small && !/^1P/i.test(it.kind) ? 'small' : String(it.size || it.name);
 const rankOf = it => job.buyer === 'andover' && SIZE_ORDER.includes(it.size) ? SIZE_ORDER.indexOf(it.size) : it.rank ?? 9;
-// 그 품목들이 차지하는 백 단위 칸 수: 넣은 박스가 있으면 그 수, 없으면 계획으로 어림
-function hundreds(items) {
+// 그 종류(색상만 다른 품목 포함)가 차지할 박스 수: 넣은 박스가 있으면 그 수, 없으면 계획으로 어림
+function boxesOf(items) {
   const entered = items.flatMap(x => rowsOf(x).filter(r => !r.j).flatMap(r => [+r.s, +(r.e || r.s)]));
-  const planned = items.reduce((n, x) => n + (x.full ? Math.ceil(planEA(x) / x.full) : 0), 0);
-  const boxes = Math.max(planned, entered.length ? Math.max(...entered) - Math.min(...entered) + 1 : 0);
-  return Math.max(1, Math.ceil(boxes / 100));
+  if (entered.length) return Math.max(...entered) - Math.min(...entered) + 1;
+  const capped = items.filter(x => capOf(x)).reduce((n, x) => n + Math.ceil(planEA(x) / capOf(x)), 0);
+  const unknown = items.some(x => !capOf(x));          // 한 박스 수량을 모르는 품목: HEADER 같은 소량품은 1박스, 그 밖은 많다고 보고 새 백 단위
+  return Math.max(1, capped + (unknown ? (items.every(x => x.small) ? 1 : 6) : 0));
+}
+// 각 종류가 시작하는 번호: 품목 순서대로 새 백 단위. 소량이라 이어서 매기는 건은 때에 따라 달라 [이어서] 버튼으로 고른다
+function groupStarts() {
+  const groups = new Map();
+  job.items.forEach(x => { const g = groupOf(x); (groups.get(g) || groups.set(g, []).get(g)).push(x); });
+  const list = [...groups.entries()].sort((a, b) => rankOf(a[1][0]) - rankOf(b[1][0]) || job.items.indexOf(a[1][0]) - job.items.indexOf(b[1][0]));
+  const out = new Map(); let pos = job.start0;
+  list.forEach(([g, items]) => {
+    out.set(g, pos);
+    const end = pos + boxesOf(items) - 1;
+    pos = Math.floor((end - 1) / 100 + 1) * 100 + 1;
+  });
+  return out;
 }
 function baseNo(i) {
   const it = job.items[i], own = lastCt(it);
@@ -1675,11 +1690,7 @@ function baseNo(i) {
   }
   const mine = Math.max(0, ...job.items.filter(x => groupOf(x) === groupOf(it)).map(lastCt));
   if (mine) return mine + 1;              // 같은 종류(색상만 다른 품목)는 이어서
-  const groups = new Map();
-  job.items.forEach(x => { const g = groupOf(x); (groups.get(g) || groups.set(g, []).get(g)).push(x); });
-  const head = groups.get(groupOf(it))[0];        // 종류의 순서는 그 종류의 첫 품목으로
-  const before = [...groups.values()].filter(list => list[0] !== head && (rankOf(list[0]) < rankOf(head) || (rankOf(list[0]) === rankOf(head) && job.items.indexOf(list[0]) < job.items.indexOf(head))));
-  return job.start0 + before.reduce((n, list) => n + hundreds(list) * 100, 0);
+  return groupStarts().get(groupOf(it)) ?? job.start0;
 }
 const total = it => rowsOf(it).reduce((s, r) => s + ((+r.e || +r.s) - (+r.s) + 1) * (+r.ea || 0), 0);
 // 카톤 번호가 들어 있는 줄들 (연속 박스 안 번호 포함)
@@ -1708,7 +1719,9 @@ function addWarnings(it, p) {
   return out;
 }
 const is1yd = it => job.buyer === 'riley' && /^1yds/i.test(it.name);
-const capOf = it => +it.full || (is1yd(it) ? +job.yd || 0 : 0);          // 한 박스에 들어가는 수량
+const ydKey = it => (it.name.match(/-(\d+)$/) || [])[1] || '';
+const capOf = it => +it.full || (is1yd(it) ? +(job.ydCap || {})[ydKey(it)] || 0 : 0);          // 한 박스에 들어가는 수량 (넣어 본 값)
+const suggestCap = it => capOf(it) || (is1yd(it) && +ydKey(it) ? Math.round(120 / +ydKey(it)) : 0);   // SR: 1yd 한 박스 ≈ 120 ÷ 끝 숫자
 const isFullBox = ct => { const yd = inBox(ct).filter(x => is1yd(x.it)); return !!yd.length && !!capOf(yd[0].it) && yd.reduce((s, x) => s + +x.r.ea, 0) >= capOf(yd[0].it); };
 // [같이 담기]를 눌렀을 때 미리 채울 수량: 남은 계획이 한 박스보다 적을 때만 (HEADER 는 한 박스 수량이 없어 남은 전부)
 function leftFor(ct) {
@@ -1719,7 +1732,7 @@ function leftFor(ct) {
 }
 function resetPad() {
   const it = job.items[tab];
-  pad = {mode:'run', field:'n', ea:String(capOf(it) || ''), n:'', start:'', to:'', key:job.id + '|' + tab + '|' + it.kind};
+  pad = {mode:'run', field:'n', ea:String(suggestCap(it) || ''), n:'', start:'', to:'', key:job.id + '|' + tab + '|' + it.kind};
   if (!pad.ea) pad.field = 'ea';
 }
 function pending() {
@@ -1754,14 +1767,17 @@ function viewCount() {
   // 숫자판
   const p = pending(), box = (f, label) => `<button class="num ${pad.field === f ? 'on' : ''}" data-q="field" data-f="${f}"><small>${label}</small><b>${pad[f] || (f === 'start' || (f === 'to' && !pad.pick) ? nextNo(tab) : '–')}</b></button>`;
   const full = +pad.ea || 0;
+  const lastAll = Math.max(0, ...job.items.map(lastCt)), base = nextNo(tab);
+  const startRow = (pad.mode === 'run' || pad.mode === 'one') && !rowsOf(it).length && !job.orders && lastAll && job.step !== 'seq' && base !== lastAll + 1
+    ? `<div class="quick startrow"><span>시작 번호</span><button data-q="startno" data-n="${base}" class="${(+pad.start || base) === base ? 'on' : ''}">새 번호대 #${base}</button><button data-q="startno" data-n="${lastAll + 1}" class="${+pad.start === lastAll + 1 ? 'on' : ''}">이어서 #${lastAll + 1}</button></div>` : '';
   const open = openBoxes();
   h += `<div class="keypad">${pad.mode === 'join' ? `<button class="together on" data-q="mode" data-m="run">같이 담는 중 · 누르면 취소 ✕</button>`
     : `<div class="jrow ${open.length > 1 ? 'many' : ''}">${open.map(ct => `<button class="together" data-q="mode" data-m="join" data-ct="${ct}">${open.length > 1 ? `＋#${ct}` : `＋ #${ct} 에 같이 담기`}<small>${esc(contents(ct))}</small></button>`).join('')}<button class="pick" data-q="mode" data-m="join" data-pick="1">${open.length ? '번호<br>지정' : '번호 지정해 합포'}</button></div><div class="seg">${Object.entries(KIND).filter(([k]) => k !== 'join').map(([k, v]) => `<button data-q="mode" data-m="${k}" class="${pad.mode === k ? 'on' : ''}">${v}</button>`).join('')}</div>`}`;
   if (pad.mode === 'run') {
-    h += `<div class="fields">${box('ea', '박스당 EA')}${box('n', '박스 수')}${box('start', '시작 카턴')}</div>`;
+    h += `<div class="fields">${box('ea', '박스당 EA')}${box('n', '박스 수')}${box('start', '시작 카턴')}</div>${startRow}`;
     if (full && left >= full) h += `<div class="quick"><button data-q="fill" data-n="${Math.floor(left / full)}">계획대로 ${Math.floor(left / full)}박스</button></div>`;
   } else if (pad.mode === 'one') {
-    h += `<div class="fields">${box('ea', '이 박스 EA')}${box('start', '카턴 번호')}</div>`;
+    h += `<div class="fields">${box('ea', '이 박스 EA')}${box('start', '카턴 번호')}</div>${startRow}`;
     if (left > 0) h += `<div class="quick"><button data-q="rest" data-n="${left}">남은 계획 ${left} EA</button></div>`;
   } else {
     const to = +pad.to || (pad.pick ? 0 : nextNo(tab)), mate = to ? partners(to) : '';
@@ -1797,7 +1813,7 @@ document.addEventListener('click', e => {
   if (a === 'acc') { const n = ask('남은 부자재를 담은 추가 카톤 수 (없으면 0)', job.acc || ''); if (n === null) return; job.acc = +n.replace(/\D/g, '') || 0; save(); return render(); }
   if (a === 'more') { const s = $('#setup'); s.hidden = !s.hidden; setupOpen = !s.hidden; if (setupOpen) s.scrollIntoView({behavior:'smooth'}); return; }
   if (a === 'mode') { pad.mode = b.dataset.m; pad.start = ''; pad.n = ''; pad.to = '';
-    pad.ea = pad.mode === 'run' ? String(capOf(it) || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea';
+    pad.ea = pad.mode === 'run' ? String(suggestCap(it) || '') : ''; pad.field = pad.mode === 'run' && pad.ea ? 'n' : 'ea';
     pad.pick = !!b.dataset.pick; if (pad.mode === 'join') { pad.to = pad.pick ? '' : String(b.dataset.ct || ''); if (pad.pick) pad.field = 'to';
       else { pad.ea = String(leftFor(+pad.to) || ''); pad.fresh = !!pad.ea; } } }
   if (a === 'field') { pad.field = b.dataset.f; pad[pad.field] = ''; }
@@ -1809,6 +1825,7 @@ document.addEventListener('click', e => {
     if (k !== '→') pad.fresh = false;
     buzz();
   }
+  if (a === 'startno') pad.start = b.dataset.n;
   if (a === 'fill') pad.n = b.dataset.n;
   if (a === 'rest') pad.ea = b.dataset.n;
   if (a === 'add') {
@@ -1820,7 +1837,7 @@ document.addEventListener('click', e => {
     p.t = Date.now();
     if (same) { same.ea = +same.ea + p.ea; same.t = p.t; } else rowsOf(it).push(p);
     buzz();
-    if (pad.mode === 'run') { it.full = p.ea; if (is1yd(it)) job.yd = p.ea; memory[job.buyer + '|' + (it.size || '') + '|' + it.name] = p.ea; ls.set(KEY + '-full', memory); }
+    if (pad.mode === 'run') { it.full = p.ea; if (is1yd(it)) (job.ydCap ||= {})[ydKey(it)] = p.ea; memory[job.buyer + '|' + (it.size || '') + '|' + it.name] = p.ea; ls.set(KEY + '-full', memory); }
     toast(same ? `#${p.s} 에 합쳐 ${same.ea} EA` : `#${p.s}${p.e ? '~' + p.e : ''} 추가`); const was = pad.mode; resetPad(); save();
     if (was === 'run') { pad.mode = 'one'; pad.ea = ''; pad.field = 'ea'; }   // 연속 다음은 보통 남은 낱박스
   }
@@ -2198,7 +2215,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-44';
+const VER = '1204-45';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
