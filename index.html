@@ -62,6 +62,15 @@ label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .primary{border:0;border-radius:14px;background:#e8590c;color:#fff;height:56px;padding:0 22px;font-size:18px;font-weight:800}
 .primary:disabled{background:#c4c9d3}
 .ghost{border:2px solid #14213d;border-radius:14px;background:#fff;height:56px;padding:0 14px;font-weight:700}
+.whs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.wh{border:2px solid #14213d;background:#fff;color:#14213d;border-radius:10px;padding:6px 10px;font-size:14px;font-weight:800;min-height:36px}
+.bsback{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}.bsheet{position:fixed;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px 22px;z-index:21;box-shadow:0 -6px 24px rgba(0,0,0,.3)}
+.bshead{display:flex;align-items:center;gap:10px;margin-bottom:8px}.bshead b{font-size:22px}.bshead span{flex:1;color:#667;font-size:14px}.bsclose{border:2px solid #14213d;background:#fff;border-radius:10px;height:44px;padding:0 16px;font-weight:800}
+.bsrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 0;border-top:1px solid #e3e6ee}.bsn{flex:1 1 100%;min-width:0}.bsn b{display:block;font-size:15px;word-break:break-all}.bsn span{font-size:12px;color:#667}
+.bsq{min-width:44px;text-align:center;font-size:22px}.bsmv{margin-left:auto;border:2px solid #14213d;background:#fff;border-radius:10px;height:46px;padding:0 14px;font-weight:800}.bsmv.on{background:#14213d;color:#fff}
+.bsx{border:0;background:#fde2e2;color:#b00020;border-radius:10px;padding:0 12px;height:46px;font-size:15px;font-weight:800}
+.bsto{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#eef0f4;border-radius:10px;padding:8px;font-size:13px}.bsto button{border:2px solid #14213d;background:#fff;border-radius:10px;min-height:44px;padding:0 14px;font-weight:800;font-size:16px}
+.bsempty{padding:16px 0;color:#667}.bsno{display:flex;align-items:center;gap:8px;border-top:1px solid #e3e6ee;padding-top:12px;margin-top:6px}.bsno label{font-size:13px;color:#445;flex:none}.bsno input{flex:1;min-width:0;height:48px;font-size:22px;font-weight:800;text-align:center;border:2px solid #cdd3df;border-radius:10px}.bsno .primary{height:48px;font-size:16px;padding:0 16px}
+.bsdel{display:block;width:100%;margin-top:14px;height:48px;border:2px solid #b00020;background:#fff;color:#b00020;border-radius:12px;font-weight:800}
 .boxbar{position:sticky;top:68px;z-index:2;background:#eef0f4;padding:10px 12px 4px}
 .item{flex-wrap:wrap;justify-content:flex-end;display:flex;align-items:center;gap:6px;width:100%;border:2px solid transparent;background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;text-align:left}
 .item.done{background:#eaf7ee}
@@ -2215,7 +2224,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-45';
+const VER = '1204-46';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -2259,17 +2268,60 @@ function fillInfo(j) {
   return j;
 }
 
+// 박스 관리창: 번호 변경 · 담긴 품목 수량/이동/빼기 · 박스 삭제
+let sheetCt = null, moving = -1;
+const packsIn = ct => job.items.flatMap((x, k) => x.packs.filter(p => p.ct === ct).map(p => ({k, x, p})));
+function boxSheet() {
+  if (sheetCt === null || !job || !job.boxes.includes(sheetCt)) { sheetCt = null; return ''; }
+  const ct = sheetCt, list = packsIn(ct), others = job.boxes.filter(c => c !== ct);
+  const rows = list.map(({k, x, p}, n) => `<div class="bsrow"><div class="bsn"><b>${esc(x.kind)}</b><span>${esc(x.order)}</span></div>
+      <button class="mini" data-a="bsdec" data-k="${k}" aria-label="하나 빼기">－</button><b class="bsq">${p.units}</b><button class="mini" data-a="bsinc" data-k="${k}" aria-label="하나 더">＋</button>
+      <button class="bsmv ${moving === k ? 'on' : ''}" data-a="bsmove" data-k="${k}">이동</button><button class="bsx" data-a="bsout" data-k="${k}" aria-label="이 박스에서 빼기">빼기</button>
+      ${moving === k ? `<div class="bsto">어느 박스로? ${others.map(c => `<button data-a="bsto" data-k="${k}" data-to="${c}">#${c}</button>`).join('')}<button data-a="bsto" data-k="${k}" data-to="new">＋ 새 박스</button></div>` : ''}</div>`).join('');
+  return `<div class="bsback" data-a="bsclose"></div><div class="bsheet"><div class="bshead"><b>#${ct} 박스</b><span>${list.length ? list.reduce((s, r) => s + r.p.units, 0) + '개 담김' : '비어 있음'}</span><button class="bsclose" data-a="bsclose">닫기</button></div>
+    ${rows || '<div class="bsempty">담긴 품목이 없습니다</div>'}
+    <div class="bsno"><label>카턴 번호 바꾸기</label><input id="bsno" type="text" inputmode="numeric" value="${ct}"><button class="primary" data-a="bsrename">바꾸기</button></div>
+    <button class="bsdel" data-a="bsdelbox">${list.length ? '이 박스 삭제 (담긴 품목은 남은 수량으로)' : '이 빈 박스 삭제'}</button></div>`;
+}
+function moveTo(k, from, to) {          // 한 품목 칸을 다른 박스로 (같은 품목이 이미 있으면 합친다)
+  const x = job.items[k], p = x.packs.find(q => q.ct === from); if (!p) return;
+  const t = x.packs.find(q => q.ct === to && q !== p);
+  if (t) { t.units += p.units; x.packs.splice(x.packs.indexOf(p), 1); } else p.ct = to;
+  if (!job.boxes.includes(to)) job.boxes.push(to);
+  job.boxes.sort((a, b) => a - b);
+}
+function boxAction(a, b) {
+  const ct = sheetCt, k = +b.dataset.k, x = job.items[k], p = x && x.packs.find(q => q.ct === ct);
+  if (a === 'bsclose') { sheetCt = null; moving = -1; return; }
+  if (a === 'bsinc' && p) { if (packed(x) < x.units) p.units++; else toast('이 품목은 전량 담았습니다'); }
+  if (a === 'bsdec' && p) { p.units--; if (p.units <= 0) x.packs.splice(x.packs.indexOf(p), 1); }
+  if (a === 'bsout' && p) x.packs.splice(x.packs.indexOf(p), 1);
+  if (a === 'bsmove') moving = moving === k ? -1 : k;
+  if (a === 'bsto' && p) { let to = b.dataset.to === 'new' ? Math.max(...job.boxes) + 1 : +b.dataset.to; moveTo(k, ct, to); moving = -1;
+    toast(`${x.kind} → #${to}`); }
+  if (a === 'bsrename') { const v = +String($('#bsno').value).replace(/\D/g, ''); if (!v) return toast('번호를 숫자로 넣으세요');
+    if (v === ct) return;
+    if (job.boxes.includes(v)) { if (!confirm(`#${v} 박스가 이미 있습니다.\n#${ct} 의 품목을 #${v} 에 합칠까요?`)) return;
+      packsIn(ct).forEach(r => moveTo(r.k, ct, v)); job.boxes.splice(job.boxes.indexOf(ct), 1); }
+    else { job.items.forEach(y => y.packs.forEach(q => { if (q.ct === ct) q.ct = v; })); job.boxes[job.boxes.indexOf(ct)] = v; job.boxes.sort((m, n) => m - n); }
+    sheetCt = v; box = job.boxes.indexOf(v); toast(`#${ct} → #${v}`); }
+  if (a === 'bsdelbox') { const n = packsIn(ct).length;
+    if (n && !confirm(`#${ct} 박스를 삭제할까요?\n담긴 ${n}개 품목은 '남은 수량'으로 돌아갑니다.`)) return;
+    job.items.forEach(y => { y.packs = y.packs.filter(q => q.ct !== ct); });
+    job.boxes.splice(job.boxes.indexOf(ct), 1); if (!job.boxes.length) job.boxes.push(job.start0);
+    box = Math.min(box, job.boxes.length - 1); sheetCt = null; moving = -1; }
+}
 function viewPack() {
   const ct = job.boxes[box];
   let h = header(title(), true) + `<div class="boxbar"><div class="chips">${job.boxes.map((c,i)=>{
       const q = job.items.reduce((s,it)=>s+it.packs.filter(p=>p.ct===c).reduce((a,p)=>a+p.units,0),0);
       return `<button data-a="box" data-i="${i}" class="${i===box?'on':''}">#${c}<br><small>${q}개</small></button>`;}).join('')}
-      <button data-a="addbox">＋ 새 박스</button><button data-a="boxno">번호 변경</button></div>
-      <label class="sm">품목을 누르면 남은 전량이 <b>#${ct}</b> 에 · ＋1 하나씩 · － 빼기 · 나눔 = 여러 박스에 자동 분배</label></div><div class="pad">` + banner();
+      <button data-a="addbox">＋ 새 박스</button><button data-a="boxmgr">박스 관리</button></div>
+      <label class="sm">품목을 누르면 남은 전량이 <b>#${ct}</b> 에 · ＋1 하나씩 · － 빼기 · 나눔 = 여러 박스에 자동 분배<br>담은 박스 번호(<b>#번호</b>)를 누르면 번호 변경·이동·삭제</label></div><div class="pad">` + banner();
   job.items.forEach((it,i) => {
     const left = it.units - packed(it);
-    const where = it.packs.map(p=>`#${p.ct}×${p.units}`).join(', ');
-    h += `<div class="item ${left?'':'done'}"><div class="n" data-a="all" data-i="${i}" role="button" tabindex="0"><b>${esc(it.kind)}</b><span>${esc(it.order)}${it.gone?' · 리스트에서 빠짐':''} ${where}</span></div>
+    const where = it.packs.slice().sort((a, b) => a.ct - b.ct).map(p => `<button class="wh" data-a="boxmgr" data-ct="${p.ct}">#${p.ct}×${p.units}</button>`).join('');
+    h += `<div class="item ${left?'':'done'}"><div class="n" data-a="all" data-i="${i}" role="button" tabindex="0"><b>${esc(it.kind)}</b><span>${esc(it.order)}${it.gone?' · 리스트에서 빠짐':''}</span><div class="whs">${where}</div></div>
       <button class="qty ${it.units!==it.plan?'diff':''}" data-a="qty" data-i="${i}">${it.units}<small>${it.units!==it.plan?'원래 '+it.plan:'수량'}</small></button>
       <div class="left">${left||'✓'}</div><button class="mini" data-a="one" data-i="${i}" aria-label="1개 담기">＋1</button>
       <button class="mini" data-a="split" data-i="${i}" aria-label="나눠 담기" style="font-size:13px">나눔</button>
@@ -2277,7 +2329,7 @@ function viewPack() {
   });
   h += common() + '</div>';
   const remain = job.items.reduce((s,it)=>s+it.units-packed(it),0), used = new Set(job.items.flatMap(it=>it.packs.map(p=>p.ct))).size;
-  $('#app').innerHTML = h + bottom(remain?'남은 수량 '+remain:'전부 담았습니다', used, '', used);
+  $('#app').innerHTML = h + bottom(remain?'남은 수량 '+remain:'전부 담았습니다', used, '', used) + boxSheet();
 }
 function pack(i, units, ct = job.boxes[box]) {
   const it = job.items[i]; units = Math.min(units, it.units - packed(it));
@@ -2414,7 +2466,7 @@ document.addEventListener('click', async e => {
     if (c.orders.length < 2) return toast('같은 구좌만 골랐습니다');
     if (c.dests.length > 1 && !confirm(`도착지가 다릅니다 (${c.dests.join(', ')}).\n그래도 묶을까요?`)) return;
     return startJob(c.g, c.orders); }
-  if (a==='resume') { job = jobs[b.dataset.id]; tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); return render(); }
+  if (a==='resume') { sheetCt = null; job = jobs[b.dataset.id]; tab = box = 0; setupOpen = false; shown = ''; pushView('job'); scrollTo(0,0); return render(); }
   if (a==='blank') { const drop = confirm('드롭십(박스에 담기)인가요?\n[확인] 드롭십  [취소] 본선적');
     job = {key:'blank|'+Date.now(), id:'blank|'+Date.now(), week:md(), buyer, drop, label:drop?(ask('거래처 이름')||''):'', dest:'', order:'', name:'', po:'', date:md(),
       mode:drop?'pack':'count', start0:buyer==='riley'?1001:5001, step:'hundred', boxes:[buyer==='riley'?1001:5001], items:[], changes:[]};
@@ -2424,6 +2476,8 @@ document.addEventListener('click', async e => {
   if (a==='print') return print();
   if (a==='json') { const t = toJson(); try { await navigator.clipboard.writeText(t); toast('복사했습니다'); } catch (_) { prompt('길게 눌러 전체 복사하세요', t); } return; }
   if (!job) return;
+  if (a === 'boxmgr') { sheetCt = b.dataset.ct ? +b.dataset.ct : job.boxes[box]; moving = -1; if (b.dataset.ct) box = Math.max(0, job.boxes.indexOf(+b.dataset.ct)); save(); return render(); }
+  if (a.startsWith('bs')) { boxAction(a, b); save(); return render(); }
   const it = job.items[a.startsWith('r') || ['manual','auto','join','asplan','delitem'].includes(a) ? tab : i];
   if (a==='tab') tab = i;
   if (a==='next') tab++;
@@ -2446,7 +2500,7 @@ document.addEventListener('click', async e => {
     job.mode = job.mode==='pack' ? 'count' : 'pack'; }
   if (a==='del') { if (!confirm('이 작업을 삭제할까요?')) return; delete jobs[job.id]; ls.set(KEY, jobs); return home(); }
   if (a==='seen') job.changes = [];
-  if (a==='box') box = i;
+  if (a==='box') { if (i === box) sheetCt = job.boxes[i]; box = i; moving = -1; }
   if (a==='addbox') { job.boxes.push(Math.max(...job.boxes)+1); box = job.boxes.length-1; }
   if (a==='boxno') { const v = +ask('이 박스의 카턴번호', job.boxes[box]); if (!v || job.boxes.includes(v)) return;
     const old = job.boxes[box]; job.items.forEach(x => x.packs.forEach(p => { if (p.ct===old) p.ct = v; })); job.boxes[box] = v; }
