@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>프리컷 카톤마크 (Zebra 테스트)</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,'맑은 고딕',sans-serif;background:#eef0f4;color:#14213d;-webkit-text-size-adjust:100%}
+header{background:#14213d;color:#fff;padding:14px 16px}
+header h1{margin:0;font-size:18px}header small{color:#b9c3dc}
+.pad{padding:12px;max-width:760px;margin:0 auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{margin:0 0 8px;font-size:16px}
+.card h2 i{font-style:normal;display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#14213d;color:#fff;font-size:13px;margin-right:6px}
+.seg{display:flex;gap:8px}.seg button{flex:1;border:2px solid #cdd3df;background:#fff;border-radius:12px;padding:10px 6px;font-size:15px;font-weight:800;color:#14213d;line-height:1.35}
+.seg button small{display:block;font-weight:400;font-size:12px;color:#667}
+.seg button.on{background:#14213d;color:#fff;border-color:#14213d}.seg button.on small{color:#c7d0e3}
+label.sm{display:block;font-size:12px;color:#556;margin:8px 0 3px}
+input[type=text],input[type=number]{width:100%;height:46px;border:2px solid #cdd3df;border-radius:10px;padding:0 10px;font-size:17px}
+.row2{display:flex;gap:8px}.row2>div{flex:1;min-width:0}
+button.p{border:0;border-radius:12px;background:#e8590c;color:#fff;height:50px;padding:0 18px;font-size:17px;font-weight:800}
+button.g{border:2px solid #14213d;border-radius:12px;background:#fff;height:46px;padding:0 14px;font-size:15px;font-weight:800;color:#14213d}
+button:disabled{opacity:.45}
+.file{display:flex;align-items:center;justify-content:center;border:2px dashed #14213d;border-radius:12px;height:54px;font-weight:800;margin-bottom:8px}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 4px;border-bottom:1px solid #e3e6ee;text-align:left}th{color:#667;font-weight:600;font-size:12px}
+td.no{font-weight:800;white-space:nowrap}
+.warn{background:#fff1f0;border:2px solid #f3b4ae;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:8px;line-height:1.5}
+.ok{background:#eaf7ee;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{border:2px solid #cdd3df;background:#fff;border-radius:10px;min-height:40px;padding:0 10px;font-weight:700;font-size:14px;color:#14213d}.chips button.on{background:#14213d;color:#fff;border-color:#14213d}
+.mixrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #eef0f4;font-size:14px}.mixrow b{min-width:58px}.mixrow span{flex:1}.mixrow button{border:0;background:#fde2e2;color:#b00020;border-radius:8px;height:36px;padding:0 10px;font-weight:800}
+.prev{background:#9aa3b5;border-radius:12px;padding:14px;text-align:center;overflow:auto}
+.prev svg{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.35);max-width:100%;height:auto}
+.prev .cap{color:#fff;font-size:12px;margin-top:8px}
+.sum{font-size:15px;line-height:1.7}.sum b{font-size:20px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions .p{flex:1;min-width:150px}
+
+.summ{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}.summ b{font-size:16px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.tools button{border:2px solid #cdd3df;background:#fff;border-radius:10px;min-height:42px;padding:0 12px;font-weight:800;font-size:14px;color:#14213d}
+.tools button.on{background:#14213d;color:#fff;border-color:#14213d}.tools .mixbtn{border-color:#e8590c;color:#b44000;margin-left:auto}
+.hintbar{background:#fff6e5;border-radius:8px;padding:6px 10px;font-size:13px;margin:4px 0}
+.legend{font-size:12px;color:#667;margin:2px 0 4px}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:#14213d;vertical-align:-1px;margin:0 3px 0 8px}.sw.d{background:#bfe0c8}.sw.m{background:#fff;border:2px solid #e8590c}
+.ihead{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px;font-size:14px}.ihead span{color:#667;font-size:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
+.gno{position:relative;min-height:54px;border:2px solid #cdd3df;border-radius:10px;background:#fff;font-size:17px;font-weight:800;color:#14213d;font-variant-numeric:tabular-nums}
+.gno.done{background:#e2f3e8;border-color:#bfe0c8;color:#4a7a5a}.gno.sel{background:#14213d;border-color:#14213d;color:#fff}.gno.mix{border-color:#e8590c}
+.gno .ck{position:absolute;top:1px;right:4px;font-size:11px;font-style:normal;color:#12a150}.gno.sel .ck{color:#9ee0b3}
+.gno .mk{position:absolute;bottom:1px;left:0;right:0;font-size:10px;font-style:normal;color:#e8590c;font-weight:700}.gno.sel .mk{color:#ffb98a}
+.prevbox{margin-top:12px}.prevbox summary{font-weight:700;font-size:14px;padding:6px 0}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid #cdd3df;padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
+.bsum{flex:1;font-size:13px;line-height:1.3;min-width:0}.bsum b{font-size:19px}.bsum .redo{display:block;color:#b44000;font-size:11px}
+.bar .g{height:48px;padding:0 10px}.bar .p{height:48px;padding:0 16px}
+.bsback{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));z-index:21;box-shadow:0 -6px 24px rgba(0,0,0,.3);max-width:760px;margin:0 auto}
+.sh-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.sh-h b{font-size:20px}
+.mrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eef0f4}.mrow input{width:96px;height:44px;flex:none}
+.mchk{width:44px;height:44px;border:2px solid #cdd3df;border-radius:10px;background:#fff;font-size:24px;font-weight:800;color:#fff;flex:none}.mrow.on .mchk{background:#e8590c;border-color:#e8590c}.mrow.on .mchk:disabled,.mchk:disabled{opacity:1;background:#9aa3b5;border-color:#9aa3b5}
+.mn{flex:1;min-width:0}.mn b{display:block;font-size:15px;word-break:break-all}.mn small{color:#667;font-size:12px}
+.sh-f{display:flex;align-items:center;gap:8px;margin-top:10px;border-top:1px solid #e3e6ee;padding-top:10px}.sh-f span{flex:1;font-size:14px}.sh-f b{font-size:20px}
+.toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:30;background:#14213d;color:#fff;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-size:14px}.toast button{border:0;background:#fff;color:#14213d;border-radius:8px;height:34px;padding:0 12px;font-weight:800}
+#printArea{display:none}
+@media print{body>*:not(#printArea){display:none!important}#printArea{display:block}#printArea svg{display:block;page-break-after:always;break-after:page}}
+</style>
+</head>
+<body>
+<header><h1>프리컷 카톤마크 <small>Zebra 라벨 테스트</small></h1><small>본선적: 번호를 미리 찍고 믹스는 같은 번호로 · 드롭십: 번호는 비워서 수기</small></header>
+<div class="pad" id="app"></div>
+<div id="printArea"></div>
+<script src="weekly.js"></script>
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const MM = 72 / 25.4, PT = 25.4 / 72;
+
+// ---------- 브랜드별 라벨 규격 ----------
+// 라일리: 가로 150x100, 한 카톤에 4장 / 앤도버: 세로 100x150, 한 카톤에 2장
+const BRANDS = {
+  riley:   {name:'RILEY',   w:150, h:100, copies:4, start0:1001, title:'RILEY BLAKE DESIGNS'},
+  andover: {name:'ANDOVER', w:100, h:150, copies:2, start0:5001, title:'ANDOVER FABRICS INC'},
+};
+const S = {mode:'main', blankNo:false, noBc:false, brand:'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:1001, hundred:true, setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
+
+// ---------- 바코드 (UPC-A / EAN-13) ----------
+const LC = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
+const GC = LC.map(c => [...c].reverse().join(''));
+const RC = LC.map(c => [...c].map(b => b === '1' ? '0' : '1').join(''));
+const PAR = ['LLLLLL','LLGLGG','LLGGLG','LLGGGL','LGLLGG','LGGLLG','LGGGLL','LGLGLG','LGLGGL','LGGLGL'];
+const check = d12 => { let s = 0; [...d12].forEach((c, i) => s += +c * (i % 2 ? 3 : 1)); return (10 - s % 10) % 10; };
+// 엑셀에서 온 바코드 숫자를 12/13자리로 정리: {digits, ok, note}
+function normBarcode(raw) {
+  let d = String(raw || '').trim();
+  if (/^\d+(\.\d+)?e\+?\d+$/i.test(d)) d = Number(d).toFixed(0);       // 엑셀이 7.12E+11 로 저장한 경우
+  d = d.replace(/\D/g, '');
+  if (!d) return {digits:'', ok:false, note:'바코드 번호 없음'};
+  if (d.length === 11) { const z = '0' + d; d = String(check(z.slice(0, 11) + '0')) && z.length === 12 && +z[11] === check(z.slice(0, 11)) ? z : d + check(d); }
+  if (d.length === 12) return {digits:d, ok:+d[11] === check(d.slice(0, 11)), note:+d[11] === check(d.slice(0, 11)) ? '' : '체크숫자가 맞지 않음'};
+  if (d.length === 13) return {digits:d, ok:+d[12] === check(d.slice(0, 12)), note:+d[12] === check(d.slice(0, 12)) ? '' : '체크숫자가 맞지 않음'};
+  return {digits:d, ok:false, note:`${d.length}자리 (12 또는 13자리만 지원)`};
+}
+function ean13Bits(d) {           // 12자리면 앞에 0 을 붙여 같은 방식으로 (UPC-A = 0 + 12자리)
+  const full = d.length === 12 ? '0' + d : d, p = PAR[+full[0]];
+  let b = '101';
+  for (let i = 0; i < 6; i++) b += (p[i] === 'L' ? LC : GC)[+full[1 + i]];
+  b += '01010';
+  for (let i = 0; i < 6; i++) b += RC[+full[7 + i]];
+  return b + '101';
+}
+
+// ---------- 글자 폭 (Helvetica 실제 폭표) + 라벨 안에 맞추기 ----------
+const AFM_R = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+const AFM_B = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+function textW(s, size, bold) {
+  const t = bold ? AFM_B : AFM_R; let w = 0;
+  for (const ch of String(s)) { const c = ch.charCodeAt(0); w += (c >= 32 && c <= 126 ? t[c - 32] : 556); }   // PDF 에서 한글 등은 ? 로 바뀌므로 넓게 어림
+  return w / 1000 * size * PT;
+}
+// 줄바꿈: 공백·쉼표·하이픈·슬래시 뒤에서 끊고, 그래도 안 맞는 긴 낱말은 글자 단위로 끊는다
+function wrapLines(s, size, bold, maxW) {
+  const out = []; let cur = '';
+  for (const tok of String(s).split(/(?<=[\s,\-\/])/)) {
+    if (textW((cur + tok).trimEnd(), size, bold) <= maxW) { cur += tok; continue; }
+    if (cur.trim()) out.push(cur.trimEnd());
+    cur = tok;
+    while (textW(cur.trimEnd(), size, bold) > maxW && cur.length > 1) {
+      let k = cur.length - 1; while (k > 1 && textW(cur.slice(0, k), size, bold) > maxW) k--;
+      out.push(cur.slice(0, k)); cur = cur.slice(k);
+    }
+  }
+  if (cur.trim()) out.push(cur.trimEnd());
+  return out.length ? out : [''];
+}
+// 글자를 maxW 안에 넣는다: 먼저 minSize 까지 줄이고, 그래도 넘치면 두 줄(maxLines)로 나눈다.
+function putText(ops, x, y, str, size, bold, maxW, minSize, maxLines) {
+  str = String(str ?? ''); if (!str) return;
+  let z = size;
+  while (z > minSize && textW(str, z, bold) > maxW) z -= 0.25;
+  let lines = [str];
+  const mx = maxLines || 2;
+  if (textW(str, z, bold) > maxW) {
+    for (z = size; z >= 5; z -= 0.25) { lines = wrapLines(str, z, bold, maxW); if (lines.length <= mx) break; }
+    z = Math.max(z, 5);
+    if (lines.length > mx) {                               // 5pt 로도 안 들어가면 줄이고(…) 표시한다
+      lines = lines.slice(0, mx); let last = lines[mx - 1];
+      while (last.length > 1 && textW(last + '...', z, bold) > maxW) last = last.slice(0, -1);
+      lines[mx - 1] = last + '...'; ops.trunc = true;
+    }
+  }
+  const pitch = z * PT * 1.25;
+  lines.forEach((ln, k) => ops.push({t:'text', x, y:y - (lines.length - 1) * pitch / 2 + k * pitch, s:ln, size:z, bold}));
+}
+
+// ---------- 라벨 그림 (그리는 명령 목록 → SVG 와 PDF 에 같이 쓴다) ----------
+function barcodeOps(ops, digits, x0, y0, h, mw, digitSize) {
+  const bits = ean13Bits(digits);
+  for (let i = 0, run = 0; i <= bits.length; i++) {
+    if (bits[i] === '1') run++;
+    else { if (run) ops.push({t:'rect', x:x0 + (i - run) * mw, y:y0, w:run * mw, h}); run = 0; }
+  }
+  const txt = digits.length === 12 ? `${digits[0]} ${digits.slice(1, 6)} ${digits.slice(6, 11)} ${digits[11]}` : `${digits[0]} ${digits.slice(1, 7)} ${digits.slice(7)}`;
+  const w = textW(txt, digitSize, false);
+  ops.push({t:'text', x:x0 + (bits.length * mw - w) / 2, y:y0 + h + digitSize * PT + 1.2, s:txt, size:digitSize});
+}
+// ---------- 드롭십: 17번 프로그램(dropship_carton_core.py)의 바이어 프로필·줄 구성과 같게 ----------
+const RB = 'Riley Blake Designs', AF = 'ANDOVER FABRICS INC';
+const DPROF = {
+  andover: [
+    {al:['2GZ', 'TGZ', 'TWOGREENZEBRAS', 'TWOGREEN'], titles:['TWO GREEN ZEBRAS', AF]},
+    {al:['NUTEX', 'NUTEK'], titles:['NUTEX', AF]},
+    {al:['JN', 'JNHARPER', 'HARPER'], titles:['JN. HARPER', AF]},
+    {al:['ADV', 'ADVANCE', 'ADVANCED'], titles:[AF]},
+    {al:['MAKOWER', 'CONCORD', 'MK', 'UK'], titles:['CONCORD FABRICS UK(MAKOWER)'], style:'MU', unit:'MTS'},
+  ],
+  riley: [
+    {al:['2GZ', 'TGZ', 'TWOGREENZEBRAS', 'TWOGREEN'], titles:['Two Green Zebras Pty Ltd', RB]},
+    {al:['JN', 'JNHARPER', 'HARPER'], titles:['JN Harper Co.', RB]},
+    {al:['NUTEX', 'NUTEK'], titles:['NUTEX', RB]},
+    {al:['RHINETEX', 'RHINE'], titles:['Rhinetex', RB]},
+    {al:['QUILTKOREA', 'QK'], titles:['QUILT KOREA', RB]},
+    {al:['QUILTLOVERSKOREA', 'QUILTLOVERS', 'QLK'], titles:['QUILT LOVERS KOREA', RB]},
+    {al:['STOF', 'STOFFABRICS'], titles:['STOF FABRICS', RB]},
+  ],
+};
+function profileOf(brand, text) {
+  const k = String(text || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const hit = DPROF[brand].find(p => p.al.includes(k) || p.al.some(a => a.length >= 5 && k.includes(a)));
+  return hit || {titles:[String(text || '').trim() || '(BUYER)', brand === 'riley' ? RB : AF], style:'A', unit:'YDS'};
+}
+const fmtN = v => { const n = +String(v).replace(/,/g, ''); return String(v ?? '') === '' ? '' : isFinite(n) ? n.toLocaleString('en-US') : String(v); };
+// 드롭십 라벨: 전반적인 틀은 본선적과 같고, 카톤 번호는 비워서(수기) 찍는다
+function dropOps(brand, e) {
+  const B = BRANDS[brand], ops = [], it = e.item, pf = profileOf(brand, it.buyer);
+  const po = it.po || S.po, coll = it.coll || S.coll;
+  const t = (x, y, str, size, bold, maxW, minSize, lines) => putText(ops, x, y, str, size, bold, maxW || (B.w - x - 6), minSize || 6.5, lines || 2);
+  const tr = (xr, y, str, size, bold) => { if (str) ops.push({t:'text', x:xr - textW(str, size, bold), y, s:String(str), size, bold}); };
+  if (brand === 'riley') {
+    const L = 12, R = B.w - 10, F = 15;
+    t(L, 12, pf.titles[0], 16, true, R - L, 8, 1);
+    t(L, 23.5, pf.titles[1] || RB, F, true, R - L, 8, 1);
+    t(L, 35, `PO NO : ${po}`, F, true, R - L, 7.5, 2);
+    t(L, 46.5, 'ITEM :  100% COTTON', F, true, R - L, 9, 1);
+    t(L, 58, 'DSN :', F, true, 22, 9, 1);   t(L + 22, 58, it.pattern, F, true, 42, 6.5, 2);
+    t(L + 68, 58, 'COL :', F, true, 20, 9, 1); t(L + 88, 58, it.color, F, true, R - (L + 88), 6.5, 2);
+    t(L, 69.5, "Q'TY :", F, true, 24, 9, 1);  if (it.yds) tr(L + 70, 69.5, `${fmtN(it.yds)} YD`, F, true);
+    t(L, 81, 'C/T NO :', F, true, 30, 9, 1);   // 번호는 비워 둔다 (수기)
+    t(L, 92.5, 'MADE IN KOREA', F, true, 70, 9, 1);
+  } else {
+    const L = 10, W = B.w - 2 * L, F = 10, UR = L + 71.6, VR = L + 52.9;
+    let y = 12; const nx = () => { const v = y; y += 10; return v; };
+    pf.titles.forEach(tt => t(L, nx(), tt, 13, true, W, 8, 1));
+    [`STYLE: ${pf.style || 'A'}`, `PATTERN: ${it.pattern}`, `COLOR: ${it.color}`, `COLLECTION: ${coll}`, 'ITEM: WOVEN FABRIC 100% COTTON', `PO: ${po}`].forEach(x => t(L, nx(), x, F, false, W, 6.5, 2));
+    const unit = pf.unit || 'YDS';
+    [['TOTAL PCS:', it.pcs, 'PCS'], [`TOTAL ${unit}:`, it.yds ? fmtN(it.yds) : '', unit], ['GROSS WEIGHT:', '21.50', 'KG'], ['NET WEIGHT:', '19.50', 'KG']].forEach(([lab, val, un]) => {
+      const yy = nx(); t(L, yy, lab, F, false, 40, 7, 1); tr(VR, yy, String(val || ''), F, false); tr(UR, yy, un, F, false); });
+    t(L, nx(), 'CARTON NUMBER:', F, false, 50, 7, 1);       // 번호는 비워 둔다 (수기)
+    t(L, nx(), 'COUNTRY OF ORIGIN: KOREA', F, true, W, 7, 1);
+  }
+  return ops;
+}
+
+// 기존 카톤마크(PO정리 프로그램 출력본)와 같은 톤: 전부 같은 크기·보통 굵기, 줄 순서·칸 위치 동일. 카톤 번호만 빈칸 자리에 같은 크기로 채운다.
+function labelOps(brand, e) {
+  if (S.mode === 'drop') return dropOps(brand, e);
+  const B = BRANDS[brand], ops = [], it = e.item, no = S.blankNo ? '' : e.no;
+  const po = it.po || S.po, coll = it.coll || S.coll, bc = normBarcode(it.barcode);
+  const showBc = !S.noBc && bc.digits.length >= 12;
+  const t = (x, y, str, size, bold, maxW, minSize, lines) => putText(ops, x, y, str, size, bold, maxW || (B.w - x - 6), minSize || 6.5, lines || 2);
+  const tr = (xr, y, str, size, bold) => { if (str) ops.push({t:'text', x:xr - textW(str, size, bold), y, s:String(str), size, bold}); };   // 오른쪽 맞춤
+  const qty = e.ea || it.qty || '';
+  if (brand === 'riley') {
+    const L = 12, R = B.w - 10, F = 16.7;                 // 16.7pt = 기존 'RILEY BLAKE DESIGNS' 폭 65.7mm 와 같게
+    t(L, 14, B.title, F, false, R - L, 10, 1);
+    t(L, 27, `PO NO : ${po}`, F, false, R - L, 8, 2);
+    t(L, 40, 'ITEM :', F, false, 24, 10, 1);   t(L + 22, 40, it.code, F, false, R - L - 22, 8, 2);
+    t(L, 53, "Q'TY :", F, false, 24, 10, 1);   if (qty) t(L + 22, 53, qty, F, false, 38, 8, 1); tr(86, 53, 'EA', F, false);
+    t(L, 77, 'C/T NO :', F, false, 30, 10, 1);
+    const cx = L + textW('C/T NO : ', F, false); t(cx, 77, no, F, true, 84 - cx, 9, 1);
+    t(L, 90, 'MADE IN KOREA', F, false, 70, 9, 1);
+    if (showBc) barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9);
+  } else {
+    const L = 10, W = B.w - 2 * L, F = 10;
+    t(L, 14, B.title, 13, true, W, 9, 1);
+    t(L, 33, `STYLE: ${S.style}`, F, false, W, 7, 1);
+    t(L, 42, `CATEGORY: ${it.code}`, F, false, W, 6.5, 2);
+    t(L, 51, `COLLECTION: ${coll}`, 7, false, W, 5.5, 2);
+    t(L, 64, 'BARCODE:', F, false, 40, 7, 1);
+    if (showBc) barcodeOps(ops, bc.digits, 38, 56, 16, 0.5, 8);
+    t(L, 85, 'ITEM: WOVEN FABRIC 100% COTTON', F, false, W, 7, 1);
+    t(L, 94, `PO:   ${po}`, F, false, W, 7, 2);
+    const UR = L + 71.6, VR = L + 52.9;                    // PCS/KG 와 숫자 오른쪽 끝
+    t(L, 103, 'TOTAL UNITS:', F, false, 40, 7, 1); if (qty) tr(VR, 103, qty, F, false); tr(UR, 103, 'PCS', F, false);
+    t(L, 112, 'GROSS WEIGHT:', F, false, 40, 7, 1); tr(VR, 112, '21', F, false); tr(UR, 112, 'KG', F, false);
+    t(L, 121, 'NET WEIGHT:', F, false, 40, 7, 1);   tr(VR, 121, '19.50', F, false); tr(UR, 121, 'KG', F, false);
+    t(L, 130, 'CARTON NUMBER:', F, false, 40, 7, 1);
+    const cx = L + textW('CARTON NUMBER: ', F, false); t(cx, 130, no, F, true, B.w - 8 - cx, 7, 1);
+    t(L, 139, 'COUNTRY OF ORIGIN: KOREA', F, true, W, 7, 1);
+  }
+  return ops;
+}
+function svgOf(brand, e, scale) {
+  const B = BRANDS[brand], ops = labelOps(brand, e);
+  const body = ops.map(o => o.t === 'rect'
+    ? `<rect x="${o.x.toFixed(3)}" y="${o.y.toFixed(3)}" width="${o.w.toFixed(3)}" height="${o.h.toFixed(3)}" fill="#000"/>`
+    : `<text x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" font-size="${(o.size * PT).toFixed(3)}" font-family="Helvetica,Arial,sans-serif" font-weight="${o.bold ? 700 : 400}">${esc(o.s)}</text>`).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.w} ${B.h}" width="${scale ? B.w * scale : B.w}${scale ? '' : 'mm'}" height="${scale ? B.h * scale : B.h}${scale ? '' : 'mm'}">${body}</svg>`;
+}
+
+// ---------- PDF (라벨 1장 = 1페이지, 크기는 라벨 그대로) ----------
+function buildPdf(brand, entries) {
+  const B = BRANDS[brand], W = B.w * MM, H = B.h * MM, parts = [], offs = [];
+  let len = 0;
+  const add = s => { parts.push(s); len += s.length; };
+  const obj = (n, s) => { offs[n] = len; add(`${n} 0 obj\n${s}\nendobj\n`); };
+  const pages = [];
+  entries.forEach(e => { for (let c = 0; c < B.copies; c++) pages.push(e); });
+  const nPages = pages.length, pageObj = i => 5 + i * 2, contObj = i => 6 + i * 2;
+  add('%PDF-1.4\n');
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Kids [${pages.map((_, i) => pageObj(i) + ' 0 R').join(' ')}] /Count ${nPages} >>`);
+  obj(3, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  const cache = new Map();
+  pages.forEach((e, i) => {
+    const key = e.item.code + '|' + e.no + '|' + (e.ea || '');
+    let stream = cache.get(key);
+    if (!stream) {
+      stream = '0 g\n' + labelOps(brand, e).map(o => o.t === 'rect'
+        ? `${(o.x * MM).toFixed(2)} ${(H - (o.y + o.h) * MM).toFixed(2)} ${(o.w * MM).toFixed(2)} ${(o.h * MM).toFixed(2)} re f`
+        : `BT /F${o.bold ? 2 : 1} ${o.size} Tf ${(o.x * MM).toFixed(2)} ${(H - o.y * MM).toFixed(2)} Td (${String(o.s).replace(/[^\x20-\x7e]/g, '?').replace(/([\\()])/g, '\\$1')}) Tj ET`).join('\n');
+      cache.set(key, stream);
+    }
+    obj(pageObj(i), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contObj(i)} 0 R >>`);
+    obj(contObj(i), `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  const xref = len, total = 5 + nPages * 2;
+  let x = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let n = 1; n < total; n++) x += String(offs[n]).padStart(10, '0') + ' 00000 n \n';
+  add(x + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  const s = parts.join(''), u = new Uint8Array(s.length);
+  for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i) & 255;
+  return new Blob([u], {type:'application/pdf'});
+}
+
+// ---------- 엑셀/CSV 읽기 ----------
+const norm = s => String(s || '').toLowerCase().replace(/[\s_\-.'"’]/g, '');
+const COLS = {
+  code:    ['item', 'itemcode', 'code', '품목', '코드', '아이템', 'category', '카테고리'],
+  barcode: ['barcode', '바코드', '바코드번호', 'upc', 'upccode'],
+  cartons: ['cartons', 'carton', '카톤', '카톤수', '장수', 'ct', 'ctn', 'cartonqty'],
+  qty:     ['qty', 'qty', '수량', '카톤당수량', 'ea', 'perctn', 'quantity'],
+  po:      ['po', 'pono', 'po번호'],
+  coll:    ['collection', '컬렉션'],
+  start:   ['start', '시작', '시작번호', 'startno'],
+};
+function parseCsv(text) {
+  const rows = []; let row = [], cur = '', q = false;
+  text = text.replace(/^﻿/, '');
+  const delim = (text.split('\n')[0].match(/\t/g) || []).length > (text.split('\n')[0].match(/,/g) || []).length ? '\t' : ',';
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
+    else if (c === '"') q = true;
+    else if (c === delim) { row.push(cur); cur = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
+    else cur += c;
+  }
+  if (cur || row.length) { row.push(cur); rows.push(row); }
+  return rows.map(r => r.map(x => x.trim()));
+}
+function itemsFromRows(rows) {
+  rows = rows.filter(r => r.some(x => String(x || '').trim()));
+  if (!rows.length) return [];
+  const hdr = rows[0].map(norm), idx = {};
+  Object.entries(COLS).forEach(([k, names]) => { const i = hdr.findIndex(h => names.includes(h)); if (i >= 0) idx[k] = i; });
+  let body = rows.slice(1);
+  if (idx.code === undefined) { Object.assign(idx, {code:0, barcode:1, cartons:2, qty:3}); body = rows; }       // 머리글이 없으면 순서대로
+  const g = (r, k) => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
+  return body.filter(r => g(r, 'code')).map(r => ({
+    code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:Math.max(0, Math.round(+g(r, 'cartons').replace(/,/g, '')) || 0),
+    qty:g(r, 'qty').replace(/,/g, ''), po:g(r, 'po'), coll:g(r, 'coll'), start:+g(r, 'start') || 0}));
+}
+const DCOLS = {
+  buyer:   ['buyer', 'customer', '거래처', '바이어', '구분'],
+  po:      ['po', 'pono', 'po번호'],
+  pattern: ['pattern', 'dsn', 'design', '디자인', '디자인번호'],
+  color:   ['color', 'col', 'colour', '컬러', '색상'],
+  pcs:     ['pcs', '롤수', '수량pcs'],
+  yds:     ['yds', 'yd', 'mts', 'yard', '야드', '총야드', 'totalyd', 'qty'],
+  cartons: ['cartons', 'carton', '카톤', '카톤수', 'ct'],
+  coll:    ['collection', '컬렉션'],
+};
+function dropFromRows(rows) {
+  rows = rows.filter(r => r.some(x => String(x || '').trim()));
+  if (rows.length < 2) return [];
+  const hdr = rows[0].map(norm), idx = {};
+  Object.entries(DCOLS).forEach(([k, names]) => { const i = hdr.findIndex(h => names.includes(h)); if (i >= 0) idx[k] = i; });
+  const g = (r, k) => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
+  return rows.slice(1).filter(r => g(r, 'pattern') || g(r, 'color')).map(r => ({
+    code:`${g(r, 'pattern')} ${g(r, 'color')}`.trim().toUpperCase(), barcode:'', buyer:g(r, 'buyer'), po:g(r, 'po'),
+    pattern:g(r, 'pattern').toUpperCase(), color:g(r, 'color').toUpperCase(), pcs:g(r, 'pcs'), yds:g(r, 'yds').replace(/,/g, ''),
+    cartons:Math.max(1, Math.round(+g(r, 'cartons').replace(/,/g, '')) || 1), coll:g(r, 'coll'), start:0}));
+}
+const parseRows = rows => S.mode === 'drop' ? dropFromRows(rows) : itemsFromRows(rows);
+async function readFile(f) {
+  if (/\.xlsx$/i.test(f.name)) {
+    const book = await Weekly.open(await f.arrayBuffer());
+    // 첫 시트가 안 맞으면 가진 시트를 차례로 본다
+    for (const n of book.sheets) { const items = parseRows(await book.rows(n)); if (items.length) return items; }
+    return [];
+  }
+  return parseRows(parseCsv(new TextDecoder('utf-8').decode(await f.arrayBuffer())));
+}
+
+// ---------- 카톤 번호 ----------
+// 품목 순서대로 새 백 단위(1001, 1101, …)에서 시작한다. 엑셀에 시작번호가 있으면 그것을 쓴다.
+function numbering() {
+  let end = 0;
+  const owner = new Map(), problems = [];
+  S.items.forEach((it, i) => {
+    if (S.mode === 'drop') { const s = end + 1; it._s = s; it._e = s + it.cartons - 1; end = it._e; for (let c = s; c <= it._e; c++) owner.set(c, i); return; }
+    const s = it.start || (i === 0 ? S.start0 : S.hundred ? Math.floor((end - 1) / 100 + 1) * 100 + 1 : end + 1);
+    it._s = s; it._e = it.cartons ? s + it.cartons - 1 : s - 1;
+    end = Math.max(end, it._e);
+    for (let c = s; c <= it._e; c++) { if (owner.has(c)) problems.push(`#${c} 가 ${S.items[owner.get(c)].code} 와 ${it.code} 에서 겹칩니다`); else owner.set(c, i); }
+  });
+  const nos = new Set([...owner.keys(), ...Object.keys(S.mix).map(Number)]);
+  const cartons = [...nos].sort((a, b) => a - b).map(no => {
+    const parts = [];
+    if (owner.has(no)) parts.push({idx:owner.get(no), ea:'', own:true});
+    (S.mix[no] || []).forEach(x => { if (S.items[x.idx] && x.idx !== owner.get(no)) parts.push({idx:x.idx, ea:x.ea || ''}); });
+    parts.sort((a, b) => a.idx - b.idx);
+    return {no, parts, mix:parts.length > 1, extra:!owner.has(no)};
+  });
+  return {cartons, byNo:new Map(cartons.map(c => [c.no, c])), owner, problems:problems.slice(0, 4), last:Math.max(0, ...cartons.map(c => c.no))};
+}
+const entriesOf = c => c.parts.map(p => ({no:c.no, item:S.items[p.idx], idx:p.idx, ea:p.ea}));
+const keyOf = () => 'cm_done|' + S.mode + '|' + S.brand + '|' + S.po + '|' + S.items.map(i => i.code + ':' + i.cartons).join(',');
+const doneSet = () => { try { return new Set(JSON.parse(localStorage.getItem(keyOf()) || '[]')); } catch (_) { return new Set(); } };
+const saveDone = set => localStorage.setItem(keyOf(), JSON.stringify([...set]));
+const chosen = N => N.cartons.filter(c => S.sel.has(c.no));
+const labelCount = list => list.reduce((n, c) => n + c.parts.length, 0) * BRANDS[S.brand].copies;
+
+// ---------- 화면 ----------
+function render() {
+  const B = BRANDS[S.brand], N = numbering(), done = doneSet();
+  const sel = chosen(N), labels = labelCount(sel), redo = sel.filter(c => done.has(c.no)).length;
+  const bcBad = S.noBc || S.mode === 'drop' ? [] : S.items.filter(it => !normBarcode(it.barcode).ok);
+  let h = '';
+  // 1. 설정 (불러온 뒤에는 한 줄로 접는다)
+  if (S.items.length && !S.setupOpen) {
+    h += `<div class="card summ"><div><b>${B.name}</b> ${S.mode === 'drop' ? '드롭십' : '본선적'}${S.mode === 'main' && S.blankNo ? ' · 번호 비움' : ''} ${S.mode === 'drop' ? '' : ` · PO ${esc(S.po) || '–'}`} · ${S.items.length}${S.mode === 'drop' ? '건' : '품목'} · ${N.cartons.length}카톤</div><button class="g" style="white-space:nowrap" data-a="setup">설정 변경</button></div>`;
+  } else {
+    h += `<div class="card"><h2><i>1</i>구분 · 브랜드 · 엑셀</h2><div class="seg" style="margin-bottom:8px">
+      <button data-a="mode" data-m="main" class="${S.mode === 'main' ? 'on' : ''}">본선적<small>카톤 번호를 미리 지정</small></button>
+      <button data-a="mode" data-m="drop" class="${S.mode === 'drop' ? 'on' : ''}">드롭십<small>번호는 비워서 출력(수기)</small></button></div><div class="seg">
+      <button data-a="brand" data-b="riley" class="${S.brand === 'riley' ? 'on' : ''}">라일리<small>가로 15×10cm · 카톤당 4장</small></button>
+      <button data-a="brand" data-b="andover" class="${S.brand === 'andover' ? 'on' : ''}">앤도버<small>세로 10×15cm · 카톤당 2장</small></button></div>
+      <label class="file" style="margin-top:10px">엑셀(.xlsx) 또는 CSV 선택<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label>
+      <div class="actions" style="margin-top:0"><button class="g" data-a="tpl">양식 받기(CSV)</button><button class="g" data-a="demo">샘플로 시험</button></div>
+      <small style="color:#667;display:block;margin-top:6px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small>`;
+    if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
+    if (S.items.length) {
+      h += `<div class="row2" style="margin-top:6px"><div><label class="sm">PO NO</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
+        <div><label class="sm">${S.brand === 'andover' ? 'COLLECTION' : '(앤도버만 사용)'}</label><input type="text" data-f="coll" value="${esc(S.coll)}" ${S.brand === 'andover' ? '' : 'disabled'} placeholder="컬렉션 이름"></div></div>
+        ${S.mode === 'drop' ? '' : `<div class="row2"><div><label class="sm">시작 카톤 번호</label><input type="number" inputmode="numeric" data-f="start0" value="${S.start0}"></div>
+        <div><label class="sm">품목 사이 번호</label><div class="seg"><button data-a="hundred" data-v="1" class="${S.hundred ? 'on' : ''}">새 백 단위</button><button data-a="hundred" data-v="0" class="${S.hundred ? '' : 'on'}">이어서</button></div></div></div>
+        <div class="row2"><div><label class="sm">카톤 번호 인쇄</label><div class="seg"><button data-a="blankno" data-v="0" class="${S.blankNo ? '' : 'on'}">번호 찍기<small>미리 겹치지 않게</small></button><button data-a="blankno" data-v="1" class="${S.blankNo ? 'on' : ''}">번호 비우기<small>매직으로 현장 기입</small></button></div></div></div>`}
+        <div class="actions"><button class="p" data-a="setup">${S.mode === 'drop' ? '출력 목록 만들기 →' : '번호표 만들기 →'}</button></div>`;
+    }
+    h += `</div>`;
+  }
+  if (S.items.length && !S.setupOpen) {
+    if (bcBad.length) h += `<div class="warn">바코드 확인: ${bcBad.map(x => `${esc(x.code)} (${esc(normBarcode(x.barcode).note)})`).join(', ')}</div>`;
+    N.problems.forEach(p => h += `<div class="warn">${esc(p)}</div>`);
+    const cut = S.items.filter(it => labelOps(S.brand, {no:N.last || 1, item:it, ea:''}).trunc);
+    if (cut.length) h += `<div class="warn">글자가 너무 길어 일부가 ...로 줄여 찍힙니다: ${cut.map(x => esc(x.code)).join(', ')}</div>`;
+    // 2. 번호표
+    h += `<div class="card"><div class="tools"><button data-a="all">전부</button><button data-a="todo">미출력만</button><button data-a="none">해제</button><button data-a="range" class="${S.range ? 'on' : ''}">범위</button>${S.mode === 'drop' ? '' : `<button data-a="nobc" class="${S.noBc ? 'on' : ''}">바코드 ${S.noBc ? '생략 중' : '넣음'}</button><button data-a="blankno" data-v="${S.blankNo ? 0 : 1}" class="${S.blankNo ? 'on' : ''}">번호 ${S.blankNo ? '비움(수기)' : '찍음'}</button><button data-a="addct" class="mixbtn">＋ 추가 카톤(믹스)</button>`}</div>
+      ${S.range ? `<div class="hintbar">${S.anchor ? `#${S.anchor} 부터 — 끝 번호를 누르세요` : '시작 번호를 누르세요 → 끝 번호를 누르면 사이가 모두 선택됩니다'}</div>` : (S.mode === 'drop' ? '<div class="legend">드롭십: 카톤 번호는 라벨에 찍지 않습니다 (아래 번호는 구분용)</div>' : '<div class="legend"><span class="sw"></span>선택 <span class="sw d"></span>출력함 <span class="sw m"></span>MIX(번호 같은 카톤)</div>')}`;
+    S.items.forEach((it, i) => {
+      const cs = N.cartons.filter(c => N.owner.get(c.no) === i);
+      if (!cs.length) return;
+      const nd = cs.filter(c => done.has(c.no)).length;
+      h += `<div class="ihead"><b>${esc(it.code)}</b><span>#${it._s}~${it._e} · ${cs.length}카톤${nd ? ` · 출력 ${nd}` : ''}</span></div><div class="grid">${cs.map(chip(done)).join('')}</div>`;
+    });
+    const ex = N.cartons.filter(c => c.extra);
+    if (ex.length) h += `<div class="ihead"><b>추가 카톤</b><span>믹스</span></div><div class="grid">${ex.map(chip(done)).join('')}</div>`;
+    const first = sel[0] || N.cartons[0];
+    if (first) h += `<details class="prevbox"><summary>라벨 모양 보기 (#${first.no})</summary><div class="prev">${svgOf(S.brand, entriesOf(first)[0], 4)}<div class="cap">${B.w}×${B.h}mm · 한 카톤에 ${B.copies}장${first.mix ? ' · 품목별로 ' + first.parts.length + '종' : ''}</div></div></details>`;
+    h += `</div><div style="height:90px"></div>`;
+    // 3. 아래 고정 바
+    const one = sel.length === 1 ? sel[0] : null;
+    h += `<div class="bar"><div class="bsum"><b>${sel.length}</b>카톤 · 라벨 <b>${labels}</b>장${redo ? `<small class="redo">이미 출력 ${redo}카톤 포함</small>` : ''}</div>
+      ${S.mode === 'drop' ? '' : `<button class="g" data-a="mix" ${one ? '' : 'disabled'}>${one && one.mix ? 'MIX 고치기' : '믹스'}</button>`}
+      <button class="g" data-a="pdf" ${labels ? '' : 'disabled'}>PDF</button>
+      <button class="p" data-a="print" ${labels && labels <= 400 ? '' : 'disabled'}>인쇄</button></div>`;
+  }
+  // 믹스 시트
+  if (S.sheet) h += sheetHtml(N);
+  if (S.pdfUrl) h += `<div class="bsback" data-a="pdfclose"></div><div class="sheet"><div class="sh-h"><b>PDF 가 만들어졌습니다</b><button class="g" data-a="pdfclose">닫기</button></div>
+      <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>
+      <div class="actions"><a class="p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.pdfUrl}" download="${esc(S.pdfName)}">저장 / 열기</a><button class="p" style="background:#14213d" data-a="share">공유 → 프린터 앱</button></div>
+      <small style="display:block;margin-top:8px;color:#667">공유 목록에서 Zebra 프린트 앱을 고르거나, 저장한 PDF 를 열어 인쇄 → Zebra 프린터 → 용지 ${B.w}×${B.h}mm 를 선택하세요.</small></div>`;
+  if (S.toast) h += `<div class="toast">${esc(S.toast.text)}<button data-a="undo">되돌리기</button></div>`;
+  const keep = document.activeElement?.dataset?.f;
+  $('#app').innerHTML = h;
+  if (keep) { const el = document.querySelector(`[data-f="${keep}"]`); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {} } }
+}
+const chip = done => c => `<button class="gno ${S.sel.has(c.no) ? 'sel' : ''} ${done.has(c.no) ? 'done' : ''} ${c.mix ? 'mix' : ''}" data-a="tog" data-no="${c.no}">${c.no}${done.has(c.no) ? '<i class="ck">✓</i>' : ''}${c.mix ? `<i class="mk">${c.parts.length}종</i>` : ''}</button>`;
+
+function sheetHtml(N) {
+  const sh = S.sheet, B = BRANDS[S.brand], own = N.owner.get(sh.no);
+  const n = Object.keys(sh.sel).length + (own !== undefined && !(own in sh.sel) ? 1 : 0);
+  return `<div class="bsback" data-a="sheetclose"></div><div class="sheet"><div class="sh-h"><b>${sh.isNew ? '추가 카톤' : '#' + sh.no + ' 카톤'}</b><button class="g" data-a="sheetclose">닫기</button></div>
+    ${sh.isNew ? `<label class="sm">카톤 번호 (기본: 마지막 번호 다음)</label><input type="number" inputmode="numeric" data-f="sheetno" value="${sh.no}">` : ''}
+    <label class="sm">이 카톤에 들어간 품목을 모두 누르세요 — 같은 번호 라벨이 품목마다 ${B.copies}장씩 나옵니다</label>
+    ${S.items.map((it, i) => { const locked = own === i, on = locked || (i in sh.sel);
+      return `<div class="mrow ${on ? 'on' : ''}"><button class="mchk" data-a="shsel" data-i="${i}" ${locked ? 'disabled' : ''}>${on ? '✓' : ''}</button><div class="mn"><b>${esc(it.code)}</b>${locked ? '<small>이 카톤의 원래 품목</small>' : ''}</div>${on && !locked ? `<input type="number" inputmode="numeric" data-f="shea" data-i="${i}" value="${esc(sh.sel[i] || '')}" placeholder="EA">` : ''}</div>`; }).join('')}
+    <div class="sh-f"><span>라벨 <b>${Math.max(n, 1) * B.copies}</b>장</span>${sh.hasMix ? '<button class="g" style="color:#b00020;border-color:#b00020" data-a="shclear">믹스 해제</button>' : ''}<button class="p" data-a="shsave" ${n ? '' : 'disabled'}>${sh.isNew ? '추가' : '저장'}</button></div></div>`;
+}
+
+// ---------- 동작 ----------
+const bc = b => b + check(b);
+const DEMO = {
+  riley: `ITEM,BARCODE,CARTONS,QTY
+FQ-DEMO01-24,${bc('99887766550')},12,
+10-DEMO01-42,${bc('99887766551')},4,
+5-DEMO01-42,${bc('99887766552')},6,
+RP-DEMO01-40,${bc('99887766553')},3,
+`,
+  andover: `ITEM,BARCODE,CARTONS,QTY
+FQ-DEMO02-30,${bc('01234567890')},8,
+10-DEMO02-42,${bc('01234567891')},3,
+5-DEMO02-42,${bc('01234567892')},5,
+2S-DEMO02-40,${bc('01234567893')},2,
+`,
+};
+const DEMO_DROP = {
+  riley: `BUYER,PO,PATTERN,COLOR,PCS,YDS,CARTONS,COLLECTION
+2GZ,TEST-0001,C10001,RED / BLUE,8,240,3,
+JN,TEST-0002,C10002,GREEN,5,150,1,
+RHINETEX,TEST-0003,C10003,NATURAL,10,300,2,
+`,
+  andover: `BUYER,PO,PATTERN,COLOR,PCS,YDS,CARTONS,COLLECTION
+2GZ,TEST-1001,10001,LG / Y / E / G,8,240,2,SAMPLE COLLECTION BY TEST
+JN,TEST-1002,10002,NAVY,5,150,1,SAMPLE COLLECTION BY TEST
+MAKOWER,TEST-5000,2003,BLUE,6,120,2,SAMPLE COLLECTION BY TEST
+`,
+};
+const demoOf = () => S.mode === 'drop' ? DEMO_DROP[S.brand] : DEMO[S.brand];
+function load(items) {
+  S.items = items; S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.pdfUrl = '';
+  S.msg = items.length ? '' : '품목을 읽지 못했습니다. 열 이름(ITEM, BARCODE, CARTONS)을 확인하세요.';
+  if (items.length) { S.po = S.po || items.find(i => i.po)?.po || ''; S.coll = S.coll || items.find(i => i.coll)?.coll || ''; }
+  render();
+}
+function markDone(list) {
+  const set = doneSet(), added = list.map(c => c.no).filter(n => !set.has(n));
+  list.forEach(c => set.add(c.no)); saveDone(set);
+  S.sel = new Set();
+  S.toast = {text:`${list.length}카톤 출력 표시 (✓)`, undo:added}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 7000);
+}
+function openSheet(no, isNew) {
+  const N = numbering(), c = N.byNo.get(no), sel = {};
+  (c ? c.parts.filter(p => !p.own) : []).forEach(p => sel[p.idx] = p.ea);
+  S.sheet = {no, isNew, sel, hasMix:!!(c && c.parts.some(p => !p.own))};
+}
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, N = numbering();
+  if (a === 'brand') { S.brand = b.dataset.b; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
+  if (a === 'hundred') S.hundred = b.dataset.v === '1';
+  if (a === 'blankno') { S.blankNo = b.dataset.v === '1'; S.pdfUrl = ''; S.toast = {text:S.blankNo ? '카톤 번호를 비워서 출력합니다 (매직으로 기입)' : '카톤 번호를 찍어서 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
+  if (a === 'mode') { S.mode = b.dataset.m; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
+  if (a === 'setup') S.setupOpen = !S.setupOpen;
+  if (a === 'nobc') { S.noBc = !S.noBc; S.toast = {text:S.noBc ? '바코드 없이 출력합니다 (자리는 비워 둠)' : '바코드를 넣어 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
+  if (a === 'demo') { S.po = S.po || 'TEST-5000'; if (S.brand === 'andover') S.coll = S.coll || 'SAMPLE COLLECTION BY TEST'; load(parseRows(parseCsv(demoOf()))); S.setupOpen = true; return render(); }
+  if (a === 'tpl') { const url = URL.createObjectURL(new Blob(['﻿' + demoOf()], {type:'text/csv'})); const x = document.createElement('a'); x.href = url; x.download = `카톤마크_양식_${BRANDS[S.brand].name}_${S.mode === 'drop' ? '드롭십' : '본선적'}.csv`; x.click(); return; }
+  // 번호표 선택
+  if (a === 'tog') {
+    const no = +b.dataset.no;
+    if (S.range) {
+      if (!S.anchor) S.anchor = no;
+      else { const lo = Math.min(S.anchor, no), hi = Math.max(S.anchor, no); N.cartons.filter(c => c.no >= lo && c.no <= hi).forEach(c => S.sel.add(c.no)); S.anchor = 0; S.range = false; }
+    } else if (S.sel.has(no)) S.sel.delete(no); else S.sel.add(no);
+  }
+  if (a === 'all') S.sel = new Set(N.cartons.map(c => c.no));
+  if (a === 'todo') { const d = doneSet(); S.sel = new Set(N.cartons.filter(c => !d.has(c.no)).map(c => c.no)); }
+  if (a === 'none') { S.sel = new Set(); S.range = false; S.anchor = 0; }
+  if (a === 'range') { S.range = !S.range; S.anchor = 0; }
+  // 믹스
+  if (a === 'mix') { const one = chosen(N); if (one.length === 1) openSheet(one[0].no, false); }
+  if (a === 'addct') { S.sheet = {no:N.last + 1, isNew:true, sel:{}, hasMix:false}; }
+  if (a === 'sheetclose') S.sheet = null;
+  if (a === 'shsel') { const i = b.dataset.i; if (i in S.sheet.sel) delete S.sheet.sel[i]; else S.sheet.sel[i] = ''; }
+  if (a === 'shclear') { delete S.mix[S.sheet.no]; S.sheet = null; S.toast = {text:'믹스를 해제했습니다', undo:null}; }
+  if (a === 'shsave') {
+    const sh = S.sheet, own = N.owner.get(sh.no), list = Object.entries(sh.sel).map(([i, ea]) => ({idx:+i, ea:ea || ''}));
+    if (!list.length && own === undefined) return;
+    if (list.length) S.mix[sh.no] = list; else delete S.mix[sh.no];
+    S.sel = new Set([sh.no]); S.sheet = null;
+    S.toast = {text:`#${sh.no} 에 ${list.length + (own !== undefined ? 1 : 0)}종 — 같은 번호로 출력됩니다`, undo:null};
+    clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 5000);
+  }
+  // 출력
+  if (a === 'pdf' || a === 'print') {
+    const list = chosen(N), B = BRANDS[S.brand]; if (!list.length) return;
+    const ents = list.flatMap(entriesOf), redo = list.filter(c => doneSet().has(c.no)).length;
+    if (redo && !confirm(`이미 출력한 카톤 ${redo}개가 들어 있습니다.\n그래도 다시 출력할까요?`)) return;
+    if (a === 'print') {
+      $('#printArea').innerHTML = ents.map(en => Array.from({length:B.copies}, () => svgOf(S.brand, en)).join('')).join('');
+      let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
+      st.textContent = `@page{size:${B.w}mm ${B.h}mm;margin:0}`;
+      markDone(list); render();
+      setTimeout(() => print(), 150); return;
+    }
+    const blob = buildPdf(S.brand, ents), nums = list.map(c => c.no);
+    if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl);
+    S.pdfUrl = URL.createObjectURL(blob); S.pdfBlob = blob; S.pdfLabels = ents.length * B.copies;
+    S.pdfName = `카톤마크_${B.name}_${Math.min(...nums)}-${Math.max(...nums)}.pdf`;
+    markDone(list);
+  }
+  if (a === 'pdfclose') { if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl); S.pdfUrl = ''; }
+  if (a === 'share' && S.pdfBlob) {
+    const f = new File([S.pdfBlob], S.pdfName, {type:'application/pdf'});
+    if (navigator.canShare?.({files:[f]})) { try { await navigator.share({files:[f], title:S.pdfName}); } catch (_) {} } else alert('이 기기에서는 공유가 안 됩니다. [저장 / 열기] 후 프린터 앱으로 인쇄하세요.');
+    return;
+  }
+  if (a === 'undo') { if (S.toast?.undo) { const set = doneSet(); S.toast.undo.forEach(n => set.delete(n)); saveDone(set); } S.toast = null; }
+  render();
+});
+document.addEventListener('input', e => {
+  const t = e.target, f = t.dataset.f; if (!f) return;
+  if (f === 'sheetno') { S.sheet.no = +t.value || 0; return; }
+  if (f === 'shea') { S.sheet.sel[t.dataset.i] = t.value.replace(/\D/g, ''); return; }
+  if (f === 'start0') S.start0 = +t.value || BRANDS[S.brand].start0;
+  else S[f] = t.value;
+  S.sel = new Set(); S.mix = {};
+});
+document.addEventListener('change', async e => {
+  if (e.target.id !== 'file' || !e.target.files.length) return;
+  try { load(await readFile(e.target.files[0])); S.setupOpen = true; render(); } catch (err) { S.msg = '파일을 읽지 못했습니다: ' + err.message; render(); }
+});
+render();
+</script>
+</body>
+</html>
