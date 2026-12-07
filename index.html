@@ -71,6 +71,11 @@ label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .bsto{flex:1 1 100%;display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:#eef0f4;border-radius:10px;padding:8px;font-size:13px}.bsto button{border:2px solid #14213d;background:#fff;border-radius:10px;min-height:44px;padding:0 14px;font-weight:800;font-size:16px}
 .bsempty{padding:16px 0;color:#667}.bsno{display:flex;align-items:center;gap:8px;border-top:1px solid #e3e6ee;padding-top:12px;margin-top:6px}.bsno label{font-size:13px;color:#445;flex:none}.bsno input{flex:1;min-width:0;height:48px;font-size:22px;font-weight:800;text-align:center;border:2px solid #cdd3df;border-radius:10px}.bsno .primary{height:48px;font-size:16px;padding:0 16px}
 .bsdel{display:block;width:100%;margin-top:14px;height:48px;border:2px solid #b00020;background:#fff;color:#b00020;border-radius:12px;font-weight:800}
+.card.pre{background:#eaf2ff;border:2px solid #b7cdf5;font-size:14px;line-height:1.55}.card.pre small{color:#445}.card.pre .chips,.card.diff .chips{margin-top:6px}
+.card.diff{background:#fff6e5;border:2px solid #f2c777;font-size:14px}.card.diff .chips button{min-height:40px;font-size:14px}.card.diff .over{color:#c8102e}.card.diff .short{color:#0b5fd8}
+.refields{display:flex;gap:8px;margin:8px 0}.refields label{flex:1;min-width:0;font-size:12px;color:#445}.refields input{display:block;width:100%;height:54px;font-size:22px;font-weight:800;text-align:center;border:2px solid #cdd3df;border-radius:10px;margin-top:4px}
+.rehint{font-size:13px;color:#667;margin-bottom:6px}.rebtns{display:flex;gap:8px;margin-top:10px}.rebtns .primary{flex:1}.rebtns .bsdel{flex:1;margin:0}
+.line .no,.line .q{cursor:pointer}.line .q{text-decoration:underline dotted #8a94a8;text-underline-offset:4px;padding:6px 2px}
 .boxbar{position:sticky;top:68px;z-index:2;background:#eef0f4;padding:10px 12px 4px}
 .item{flex-wrap:wrap;justify-content:flex-end;display:flex;align-items:center;gap:6px;width:100%;border:2px solid transparent;background:#fff;border-radius:14px;padding:12px;margin-bottom:8px;text-align:left}
 .item.done{background:#eaf7ee}
@@ -1510,10 +1515,36 @@ function merge(old, now) {   // 새 리스트의 계획수량만 덮어쓰고 �
   old.week = now.week; if (changes.length) old.changes = changes;
   return old;
 }
+// ---------- 구좌별로 미리 적어 둔 패킹을 합본으로 ----------
+const hasPre = it => (it.rows && it.rows.some(r => r.s && r.ea)) || +it.ea > 0;
+const srcFor = (b, o) => Object.values(jobs).filter(x => x.buyer === b && !x.orders && !x.drop && x.mode !== 'pack' && x.order === o && x.items.some(hasPre)).at(-1);
+function preRows(src) {                    // 그 구좌 작업의 품목별 줄 (자동 분배로 둔 것도 줄로 풀어서)
+  const keep = job; job = src; let list;
+  try { list = entries().list; } finally { job = keep; }
+  return src.items.map((it, i) => ({it, rows: it.rows ? it.rows.filter(r => r.s && r.ea).map(r => ({...r})) : list[i].map(x => ({s:x.s, e:x.e > x.s ? x.e : '', ea:x.ea, mix:x.mix}))}));
+}
+// 앞 구좌 다음 백 단위로 번호를 이어 붙인다 (첫 구좌는 그대로)
+function importPre(j) {
+  let top = 0, n = 0; j.accBy ||= {};
+  j.orders.forEach(o => {
+    const src = srcFor(j.buyer, o); if (!src) return;
+    const pr = preRows(src), all = pr.flatMap(x => x.rows); if (!all.length) return;
+    const min = Math.min(...all.map(r => +r.s)), max = Math.max(...all.map(r => +(r.e || r.s)));
+    const off = top ? Math.floor((top - 1) / 100 + 1) * 100 + 1 - min : 0;
+    pr.forEach(({it, rows}) => { const t = j.items.find(x => x.order === o && x.kind === it.kind); if (!t || !rows.length) return;
+      t.rows = rows.map(r => ({...r, s:+r.s + off, e:r.e === '' || r.e == null ? '' : +r.e + off, ea:+r.ea})); if (+it.full) t.full = it.full; n++; });
+    top = max + off;
+    const inf = j.info[o] ||= {po:'', name:''}; if (!inf.po && src.po) inf.po = src.po; if (!inf.name && src.name) inf.name = src.name;
+    if (src.acc) j.accBy[o] = src.acc;
+  });
+  if (j.buyer === 'riley') { const a = Object.values(j.accBy).reduce((x, y) => x + y, 0); if (a) j.acc = a; }
+  if (n) { j.pre = true; j.preSeen = false; }
+  return n;
+}
 function openJob(g, order) {
   const now = build(g, order);
   const old = Object.values(jobs).filter(j => j.key === now.key).at(-1);
-  if (!old) return now;
+  if (!old) { if (now.orders) importPre(now); return now; }
   if (old.week === week) return merge(old, now);
   if (!confirm(`${old.week} 에 작업하던 내용이 있습니다.\n\n[확인] 이어서 하기 (바뀐 수량 반영)\n[취소] 새 작업으로 시작`)) return now;
   delete jobs[old.id]; old.id = now.id; return merge(old, now);
@@ -1609,7 +1640,7 @@ function home() {
       if (combos && !picking && !g.drop && ordersOf(g).length > 1) {
         const orders = ordersOf(g);
         h += `<button class="combo" data-a="combo" data-g="${gi}"><span class="badge">컨테이너 합본</span>
-          <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}</span></button>`;
+          <b>${orders.length}구좌 함께 작업</b>${shipLine(g)}<span>${esc(orders.join(' · '))} · ${esc(g.dest)}${mine.some(j=>j.key===jobKey(g,orders))?' · 작업 기록 있음':''}${orders.filter(o => srcFor(buyer, o)).length ? ` · 미리 적은 구좌 ${orders.filter(o => srcFor(buyer, o)).length}/${orders.length}` : ''}</span></button>`;
       }
       const orders = [...new Set(g.rows.map(r=>r.order))];
       (g.drop ? [orders.join(', ')] : orders).forEach(o => {
@@ -1701,6 +1732,29 @@ function baseNo(i) {
   if (mine) return mine + 1;              // 같은 종류(색상만 다른 품목)는 이어서
   return groupStarts().get(groupOf(it)) ?? job.start0;
 }
+function preCard() {
+  if (!job.orders) return '';
+  let h = '';
+  const have = job.orders.filter(o => srcFor(job.buyer, o));
+  const range = o => { const r = job.items.filter(x => x.order === o).flatMap(x => rowsOf(x).flatMap(y => [+y.s, +(y.e || y.s)])); return r.length ? `#${Math.min(...r)}~${Math.max(...r)}` : '입력 없음'; };
+  const diffs = job.items.map((x, i) => ({x, i, d:total(x) - planEA(x)})).filter(r => rowsOf(r.x).length && r.d);
+  if (diffs.length) h += `<div class="card diff"><b>계획과 다른 품목 ${diffs.length}개</b> <small>(누르면 이동)</small><div class="chips">${diffs.map(r => `<button data-q="tab" data-i="${r.i}" class="${r.i === tab ? 'on' : ''}">${esc(r.x.order)} ${esc(r.x.name)} <b class="${r.d > 0 ? 'over' : 'short'}">${r.d > 0 ? '+' : ''}${r.d.toLocaleString()}</b></button>`).join('')}</div></div>`;
+  if (have.length && !job.preSeen) h += `<div class="card pre"><b>${job.pre ? '미리 적은 패킹을 가져왔습니다' : '구좌별로 미리 적은 패킹이 있습니다'}</b> <small>번호는 구좌 순서대로 이어 붙임</small>
+    <div>${job.orders.map(o => `${esc(o)} ${srcFor(job.buyer, o) ? range(o) : '없음'}`).join(' · ')}</div>
+    <div class="chips"><button data-q="reimport">${job.pre ? '다시 가져오기' : '가져오기'}</button><button data-q="preseen">확인했습니다</button></div></div>`;
+  return h;
+}
+// 이미 적은 줄 고치기: 수량·박스 수·번호
+let rowEdit = -1;
+function rowSheet() {
+  const it = job && job.items[tab], r = it && rowEdit >= 0 && rowsOf(it)[rowEdit];
+  if (!r) { rowEdit = -1; return ''; }
+  const n = (+r.e || +r.s) - +r.s + 1;
+  return `<div class="bsback" data-q="reclose"></div><div class="bsheet"><div class="bshead"><b>${esc(it.name)}</b><span>#${r.s}${n > 1 ? '~' + r.e : ''} 줄 고치기</span><button class="bsclose" data-q="reclose">닫기</button></div>
+    <div class="refields"><label>${n > 1 ? '박스당 EA' : '이 박스 EA'}<input id="re_ea" inputmode="numeric" value="${r.ea}"></label>${r.j ? '' : `<label>박스 수<input id="re_n" inputmode="numeric" value="${n}"></label>`}<label>${n > 1 ? '시작 카턴' : '카턴 번호'}<input id="re_s" inputmode="numeric" value="${r.s}"></label></div>
+    <div class="rehint">이 품목 합계 ${total(it).toLocaleString()} EA · 계획 ${planEA(it).toLocaleString()} EA</div>
+    <div class="rebtns"><button class="primary" data-q="resave">저장</button><button class="bsdel" data-q="del" data-i="${rowEdit}">이 줄 삭제</button></div></div>`;
+}
 const total = it => rowsOf(it).reduce((s, r) => s + ((+r.e || +r.s) - (+r.s) + 1) * (+r.ea || 0), 0);
 // 카톤 번호가 들어 있는 줄들 (연속 박스 안 번호 포함)
 const inBox = ct => job.items.flatMap((it, i) => rowsOf(it).filter(r => ct >= +r.s && ct <= +(r.e || r.s)).map(r => ({it, i, r})));
@@ -1764,12 +1818,12 @@ function viewCount() {
   if (job.orders) h += `<div class="ords">${job.orders.map(o => { const own = job.items.filter(x => x.order === o), n = own.filter(x => rowsOf(x).length).length;
     return `<button data-q="order" data-o="${esc(o)}" class="${o === it.order ? 'on' : ''} ${own.length && n === own.length ? 'done' : ''}"><b>${esc(o)}</b><span>${esc(infoOf(o).name) || '–'}</span><small>${n}/${own.length} 품목</small></button>`; }).join('')}</div>`;
   h += `<div class="tabs">${job.items.map((x, i) => job.orders && x.order !== it.order ? '' : `<button data-q="tab" data-i="${i}" class="${i === tab ? 'on' : ''} ${rowsOf(x).length ? 'done' : ''}">${esc(x.name)}${x.color && job.buyer === 'riley' ? '<br><small>' + esc(x.color) + '</small>' : ''}</button>`).join('')}</div>`;
-  h += `<div class="pad qlist">${banner()}<div class="card sum">${job.orders ? `<div class="got">${esc(it.order)} · ${esc(infoOf(it.order).name)}${infoOf(it.order).po ? ' · PO ' + esc(infoOf(it.order).po) : ''}</div>` : ''}<div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
+  h += `<div class="pad qlist">${banner()}${preCard()}<div class="card sum">${job.orders ? `<div class="got">${esc(it.order)} · ${esc(infoOf(it.order).name)}${infoOf(it.order).po ? ' · PO ' + esc(infoOf(it.order).po) : ''}</div>` : ''}<div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
       <span class="plan">계획 ${plan.toLocaleString()} EA<br><b class="${left < 0 ? 'over' : ''}">${left > 0 ? '남은 ' + left.toLocaleString() : left < 0 ? '+' + (-left).toLocaleString() + ' 초과' : '계획 완료'}</b></span></div>
       <div class="bar"><i style="width:${plan ? Math.min(100, sum / plan * 100) : 0}%"></i></div><div class="got">입력 <b>${sum.toLocaleString()}</b> EA</div>`;
   h += rowsOf(it).map((r, k) => { const n = (+r.e || +r.s) - +r.s + 1;
     const mate = n === 1 ? partners(+r.s) : '';              // 같은 번호를 쓰는 다른 품목 = MIX
-    return `<div class="line"><span class="tag2 ${r.j || mate ? 'j' : ''}">${mate ? 'MIX' : r.j ? '합포' : n > 1 ? '연속' : '낱박스'}</span><span class="no">#${r.s}${n > 1 ? '~' + r.e : ''}${mate ? `<small class="mate">+ ${esc(mate)}</small>` : ''}</span><span class="q">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
+    return `<div class="line"><span class="tag2 ${r.j || mate ? 'j' : ''}">${mate ? 'MIX' : r.j ? '합포' : n > 1 ? '연속' : '낱박스'}</span><span class="no" data-q="rowedit" data-i="${k}">#${r.s}${n > 1 ? '~' + r.e : ''}${mate ? `<small class="mate">+ ${esc(mate)}</small>` : ''}</span><span class="q" data-q="rowedit" data-i="${k}">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
     || '<div class="hint">아래 숫자판으로 수량을 넣고 [추가]를 누르면 카턴 번호가 자동으로 붙습니다.</div>';
   problems(entries().list).forEach(p => h += `<div class="warn">${p}</div>`);
   h += `<div class="chips"><button data-q="next">다음 품목 →</button><button data-q="more">작업 설정</button>${job.buyer === 'riley' ? `<button data-q="acc">${job.acc ? `부자재 ${job.acc} C/T` : '＋ 부자재 카톤'}</button>` : ''}</div></div><div id="setup" hidden>${common()}<div class="chips"><button data-a="delitem">이 품목 빼기</button></div></div></div>`;
@@ -1797,7 +1851,7 @@ function viewCount() {
     <button class="add" data-q="add" ${p ? '' : 'disabled'}>${p ? `${p.j && partners(p.s) ? 'MIX ' : ''}추가  #${p.s}${p.e ? '~' + p.e : ''} · ${p.ea}${p.e ? ' × ' + (p.e - p.s + 1) : ''} EA` : pad.mode === 'join' && pad.pick && !pad.to ? '카톤 번호를 넣으세요' : pad.mode === 'join' && inRun(+pad.to || nextNo(tab)) ? '다른 번호를 넣으세요' : '수량을 입력하세요'}</button></div>`;
   const sameJob = shown === job.id;
   const scroll = sameJob ? scrollY : 0, left0 = sameJob ? ($('.tabs')?.scrollLeft || 0) : 0;
-  $('#app').innerHTML = h;
+  $('#app').innerHTML = h + rowSheet();
   document.documentElement.style.setProperty('--head', ($('header')?.offsetHeight || 68) + 'px');
   shown = job.id;
   scrollTo(0, scroll);
@@ -1816,7 +1870,22 @@ function keepTab(left0) {
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-q]'); if (!b || !job) return;
   const a = b.dataset.q, i = +b.dataset.i, it = job.items[tab];
-  if (a === 'tab') tab = i;
+  if (a === 'tab') { tab = i; rowEdit = -1; }
+  if (a === 'rowedit') rowEdit = i;
+  if (a === 'reclose') rowEdit = -1;
+  if (a === 'preseen') job.preSeen = true;
+  if (a === 'reimport') { if (job.items.some(x => rowsOf(x).length) && !confirm('미리 적은 구좌의 품목은 미리 적은 값으로 바뀝니다.\n(그 사이에 고친 수량도 바뀝니다)\n\n가져올까요?')) return;
+    const n = importPre(job); toast(n ? `${n}개 품목을 가져왔습니다` : '가져올 기록이 없습니다'); }
+  if (a === 'resave') {
+    const r = rowsOf(it)[rowEdit]; if (!r) return;
+    const num = id => +String($(id)?.value || '').replace(/\D/g, '');
+    const ea = num('#re_ea'), st = num('#re_s'), n = r.j ? 1 : Math.max(1, num('#re_n') || 1);
+    if (!ea || !st) return toast('수량과 카턴 번호를 숫자로 넣으세요');
+    const oldS = +r.s, oldN = (+r.e || +r.s) - oldS + 1, e = n > 1 ? st + n - 1 : '';
+    const clash = []; for (let c = st; c <= (e || st) && clash.length < 4; c++) if (inBox(c).some(x => x.r !== r) && !r.j) clash.push('#' + c);
+    if (clash.length && !confirm(`이미 쓴 카톤 번호입니다: ${clash.join(', ')}\n그래도 저장할까요?`)) return;
+    if (!r.j && st !== oldS && n === oldN) job.items.forEach(x => rowsOf(x).forEach(y => { if (y.j && +y.s >= oldS && +y.s < oldS + oldN) y.s = +y.s + (st - oldS); }));   // 합포한 줄도 같이 옮긴다
+    r.ea = ea; r.s = st; r.e = e; r.t = Date.now(); rowEdit = -1; toast('고쳤습니다'); }
   if (a === 'order') tab = Math.max(0, job.items.findIndex(x => x.order === b.dataset.o));
   if (a === 'next') { tab = (tab + 1) % job.items.length; if (job.orders && job.items[tab].order !== it.order) toast(`다음 구좌 ${job.items[tab].order}`); }
   if (a === 'acc') { const n = ask('남은 부자재를 담은 추가 카톤 수 (없으면 0)', job.acc || ''); if (n === null) return; job.acc = +n.replace(/\D/g, '') || 0; save(); return render(); }
@@ -1851,6 +1920,7 @@ document.addEventListener('click', e => {
     if (was === 'run') { pad.mode = 'one'; pad.ea = ''; pad.field = 'ea'; }   // 연속 다음은 보통 남은 낱박스
   }
   if (a === 'del') {
+    rowEdit = -1;
     const before = JSON.stringify(job.items), at = job.id;
     const r = rowsOf(it)[i];
     const linked = !r.j ? job.items.flatMap(x => rowsOf(x).filter(y => y.j && +y.s >= +r.s && +y.s <= +(r.e || r.s)).map(y => [x, y])) : [];
@@ -2224,7 +2294,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-46';
+const VER = '1204-47';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
