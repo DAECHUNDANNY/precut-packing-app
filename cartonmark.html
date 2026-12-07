@@ -35,6 +35,8 @@ td.no{font-weight:800;white-space:nowrap}
 .sum{font-size:15px;line-height:1.7}.sum b{font-size:20px}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions .p{flex:1;min-width:150px}
 
+.sheetbox{margin-top:10px;padding:10px;background:#f4f6fa;border-radius:12px}.sheetbox select{width:100%;height:46px;border:2px solid #cdd3df;border-radius:10px;font-size:16px;padding:0 8px;background:#fff}
+.ctbl{border:1px solid #e3e6ee;border-radius:10px;max-height:240px;overflow:auto}.crow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #eef0f4;font-size:14px}.crow:first-child{border-top:0}.crow span{flex:1;min-width:0;word-break:break-all}.crow i{font-style:normal;font-size:11px;color:#12a150;margin-left:4px}.crow i.nb{color:#c8102e}.crow input{width:84px;height:40px;font-size:16px}
 .summ{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}.summ b{font-size:16px}
 .tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.tools button{border:2px solid #cdd3df;background:#fff;border-radius:10px;min-height:42px;padding:0 12px;font-weight:800;font-size:14px;color:#14213d}
 .tools button.on{background:#14213d;color:#fff;border-color:#14213d}.tools .mixbtn{border-color:#e8590c;color:#b44000;margin-left:auto}
@@ -79,7 +81,7 @@ const BRANDS = {
   riley:   {name:'RILEY',   w:150, h:100, copies:4, start0:1001, title:'RILEY BLAKE DESIGNS'},
   andover: {name:'ANDOVER', w:100, h:150, copies:2, start0:5001, title:'ANDOVER FABRICS INC'},
 };
-const S = {mode:'main', blankNo:false, noBc:false, brand:'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:1001, hundred:true, setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
+const S = {sheetUrl:localStorage.getItem('cm_sheet') || '', db:(() => { try { return JSON.parse(localStorage.getItem('cm_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:'main', blankNo:false, noBc:false, brand:'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:1001, hundred:true, setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
 
 // ---------- 바코드 (UPC-A / EAN-13) ----------
 const LC = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
@@ -361,6 +363,52 @@ function dropFromRows(rows) {
     cartons:Math.max(1, Math.round(+g(r, 'cartons').replace(/,/g, '')) || 1), coll:g(r, 'coll'), start:0}));
 }
 const parseRows = rows => S.mode === 'drop' ? dropFromRows(rows) : itemsFromRows(rows);
+// ---------- 본사가 올린 바코드 시트 (구글 스프레드시트) ----------
+// 시트 열: COLLECTION · ITEM · BARCODE (선택: CARTONS)   — 바코드 정보만 올린다
+const BCOLS = {coll:['collection', '컬렉션'], code:['item', 'itemcode', 'code', '품목', '코드', 'category'], barcode:['barcode', '바코드', '바코드번호', 'upc'], cartons:['cartons', '카톤', '카톤수', 'ct']};
+function sheetCsvUrl(u) {
+  u = String(u || '').trim(); if (!u) return '';
+  if (/output=csv|tqx=out:csv/.test(u)) return u;                                 // 이미 CSV 주소
+  const m = u.match(/\/spreadsheets\/d\/(?:e\/)?([\w-]+)/); if (!m) return u;
+  if (/\/d\/e\//.test(u)) return u.replace(/\/pubhtml.*$|\/pub\?.*$/, '') + '/pub?output=csv';   // 웹에 게시한 주소
+  const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1];
+  return `https://docs.google.com/spreadsheets/d/${m[1]}/gviz/tq?tqx=out:csv${gid ? '&gid=' + gid : ''}`;
+}
+function dbFromRows(rows) {
+  rows = rows.filter(r => r.some(x => String(x || '').trim())); if (rows.length < 2) return [];
+  const hdr = rows[0].map(norm), idx = {};
+  Object.entries(BCOLS).forEach(([k, names]) => { const i = hdr.findIndex(h => names.includes(h)); if (i >= 0) idx[k] = i; });
+  if (idx.code === undefined || idx.barcode === undefined) return [];
+  const g = (r, k) => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
+  return rows.slice(1).filter(r => g(r, 'code') && g(r, 'barcode')).map(r => ({coll:g(r, 'coll'), code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:+g(r, 'cartons').replace(/,/g, '') || 0}));
+}
+async function loadSheet() {
+  const url = sheetCsvUrl(S.sheetUrl);
+  if (!url) { S.dbMsg = '구글 시트 주소를 넣으세요'; return; }
+  try {
+    const res = await fetch(url, {cache:'no-store'});
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const rows = dbFromRows(parseCsv(await res.text()));
+    if (!rows.length) throw new Error('COLLECTION · ITEM · BARCODE 열을 찾지 못했습니다 (시트가 "링크가 있는 모든 사용자 보기"인지, 머리글이 맞는지 확인)');
+    S.db = {rows, at:Date.now()}; localStorage.setItem('cm_bcdb', JSON.stringify(S.db)); localStorage.setItem('cm_sheet', S.sheetUrl);
+    S.dbMsg = `불러옴: 컬렉션 ${dbColls().length}개 · 품목 ${rows.length}개`;
+  } catch (err) {
+    S.dbMsg = '불러오지 못했습니다: ' + err.message + (S.db ? ' — 저장해 둔 이전 데이터를 씁니다' : '');
+  }
+}
+const dbColls = () => [...new Set((S.db?.rows || []).map(r => r.coll || '(컬렉션 없음)'))];
+// 엑셀에서 온 품목 중 바코드가 비어 있는 것을 시트에서 채운다
+function applyBarcodes() {
+  if (!S.db) return 0;
+  let n = 0;
+  S.items.forEach(it => {
+    if (it.barcode) return;
+    const hits = S.db.rows.filter(r => r.code === it.code);
+    const hit = (S.dbColl && hits.find(r => (r.coll || '(컬렉션 없음)') === S.dbColl)) || hits[0];
+    if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; }
+  });
+  return n;
+}
 async function readFile(f) {
   if (/\.xlsx$/i.test(f.name)) {
     const book = await Weekly.open(await f.arrayBuffer());
@@ -417,11 +465,18 @@ function render() {
       <button data-a="brand" data-b="andover" class="${S.brand === 'andover' ? 'on' : ''}">앤도버<small>세로 10×15cm · 카톤당 2장</small></button></div>
       <label class="file" style="margin-top:10px">엑셀(.xlsx) 또는 CSV 선택<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label>
       <div class="actions" style="margin-top:0"><button class="g" data-a="tpl">양식 받기(CSV)</button><button class="g" data-a="demo">샘플로 시험</button></div>
+      ${S.mode === 'main' ? `<div class="sheetbox"><label class="sm">본사 바코드 시트 (구글 스프레드시트 주소)</label>
+        <div class="row2"><div style="flex:3"><input type="text" data-f="sheetUrl" value="${esc(S.sheetUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…"></div><div><button class="g" style="width:100%" data-a="sheetload">불러오기</button></div></div>
+        ${S.dbMsg ? `<div class="ok" style="margin-top:6px">${esc(S.dbMsg)}</div>` : S.db ? `<small style="color:#667">저장된 시트: 컬렉션 ${dbColls().length}개 · 품목 ${S.db.rows.length}개 (${new Date(S.db.at).toLocaleDateString('ko-KR')})</small>` : ''}
+        ${S.db ? `<label class="sm">컬렉션으로 시작</label><div class="row2"><div style="flex:3"><select id="dbcoll" data-f="dbColl"><option value="">컬렉션 선택…</option>${dbColls().map(c => `<option ${c === S.dbColl ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div><div><button class="g" style="width:100%" data-a="dbstart" ${S.dbColl ? '' : 'disabled'}>품목 채우기</button></div></div>
+        <div class="actions" style="margin-top:6px"><button class="g" data-a="dbcsv" ${S.dbColl ? '' : 'disabled'}>이 컬렉션 CSV 내려받기</button><button class="g" data-a="sheettpl">시트 양식(CSV)</button></div>` : '<div class="actions" style="margin-top:6px"><button class="g" data-a="sheettpl">시트 양식(CSV)</button></div>'}</div>` : ''}
       <small style="color:#667;display:block;margin-top:6px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small>`;
     if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
+    if (S.pickColls) h += `<div class="chips">${S.pickColls.map((c, i) => `<button data-a="pickcoll" data-i="${i}">${esc(c)}</button>`).join('')}</div>`;
     if (S.items.length) {
       h += `<div class="row2" style="margin-top:6px"><div><label class="sm">PO NO</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
         <div><label class="sm">${S.brand === 'andover' ? 'COLLECTION' : '(앤도버만 사용)'}</label><input type="text" data-f="coll" value="${esc(S.coll)}" ${S.brand === 'andover' ? '' : 'disabled'} placeholder="컬렉션 이름"></div></div>
+        ${S.mode === 'main' ? `<label class="sm">품목별 카톤 수 (시트로 시작했거나 엑셀에 없으면 여기서 입력)</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow"><span>${esc(it.code)}${it.fromSheet ? ' <i>시트</i>' : !it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span><input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤"></div>`).join('')}</div>` : ''}
         ${S.mode === 'drop' ? '' : `<div class="row2"><div><label class="sm">시작 카톤 번호</label><input type="number" inputmode="numeric" data-f="start0" value="${S.start0}"></div>
         <div><label class="sm">품목 사이 번호</label><div class="seg"><button data-a="hundred" data-v="1" class="${S.hundred ? 'on' : ''}">새 백 단위</button><button data-a="hundred" data-v="0" class="${S.hundred ? '' : 'on'}">이어서</button></div></div></div>
         <div class="row2"><div><label class="sm">카톤 번호 인쇄</label><div class="seg"><button data-a="blankno" data-v="0" class="${S.blankNo ? '' : 'on'}">번호 찍기<small>미리 겹치지 않게</small></button><button data-a="blankno" data-v="1" class="${S.blankNo ? 'on' : ''}">번호 비우기<small>매직으로 현장 기입</small></button></div></div></div>`}
@@ -509,9 +564,14 @@ MAKOWER,TEST-5000,2003,BLUE,6,120,2,SAMPLE COLLECTION BY TEST
 };
 const demoOf = () => S.mode === 'drop' ? DEMO_DROP[S.brand] : DEMO[S.brand];
 function load(items) {
+  S.pickColls = null;
+  if (S.mode === 'main') {                                   // 한 파일에 컬렉션이 여러 개면 하나를 고르게 한다
+    const cs = [...new Set(items.map(i => i.coll).filter(Boolean))];
+    if (cs.length > 1) { S.allItems = items; S.pickColls = cs; S.items = []; S.mix = {}; S.sel = new Set(); S.msg = `파일에 컬렉션이 ${cs.length}개 있습니다. 하나를 고르세요`; render(); return; }
+  }
   S.items = items; S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.pdfUrl = '';
   S.msg = items.length ? '' : '품목을 읽지 못했습니다. 열 이름(ITEM, BARCODE, CARTONS)을 확인하세요.';
-  if (items.length) { S.po = S.po || items.find(i => i.po)?.po || ''; S.coll = S.coll || items.find(i => i.coll)?.coll || ''; }
+  if (items.length) { S.po = S.po || items.find(i => i.po)?.po || ''; S.coll = S.coll || items.find(i => i.coll)?.coll || ''; if (S.mode === 'main') { const n = applyBarcodes(); if (n) S.dbMsg = `시트에서 바코드 ${n}개를 채웠습니다`; } }
   render();
 }
 function markDone(list) {
@@ -529,6 +589,16 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, N = numbering();
   if (a === 'brand') { S.brand = b.dataset.b; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
+  if (a === 'sheetload') { S.dbMsg = '불러오는 중…'; render(); await loadSheet(); if (S.items.length) { const n = applyBarcodes(); if (n) S.dbMsg += ` · 바코드 ${n}개 채움`; } return render(); }
+  if (a === 'dbstart') { const rows = S.db.rows.filter(r => (r.coll || '(컬렉션 없음)') === S.dbColl); S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:'', coll:'', qty:'', start:0, fromSheet:true})); S.mix = {}; S.sel = new Set(); if (S.brand === 'andover' && !S.coll && S.dbColl !== '(컬렉션 없음)') S.coll = S.dbColl; S.dbMsg = `${S.dbColl}: 품목 ${rows.length}개를 채웠습니다`; }
+  if (a === 'pickcoll') { const c = S.pickColls[+b.dataset.i], items = S.allItems.filter(x => x.coll === c); S.coll = c; S.msg = ''; load(items); S.setupOpen = true; return render(); }
+  if (a === 'dbcsv' || a === 'sheettpl') {
+    const NL = '\n';
+    const csv = a === 'sheettpl' ? 'COLLECTION,ITEM,BARCODE,CARTONS' + NL + 'SAMPLE COLLECTION,FQ-DEMO-24,' + bc('99887766550') + ',12' + NL
+      : 'ITEM,BARCODE,CARTONS' + NL + S.db.rows.filter(r => (r.coll || '(컬렉션 없음)') === S.dbColl).map(r => r.code + ',' + r.barcode + ',' + (r.cartons || '')).join(NL) + NL;
+    const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], {type:'text/csv'})); const x = document.createElement('a'); x.href = url;
+    x.download = a === 'sheettpl' ? '바코드시트_양식.csv' : '카톤마크_' + S.dbColl.replace(/[\\/:*?"<>|]+/g, '_') + '.csv'; x.click(); return;
+  }
   if (a === 'hundred') S.hundred = b.dataset.v === '1';
   if (a === 'blankno') { S.blankNo = b.dataset.v === '1'; S.pdfUrl = ''; S.toast = {text:S.blankNo ? '카톤 번호를 비워서 출력합니다 (매직으로 기입)' : '카톤 번호를 찍어서 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
   if (a === 'mode') { S.mode = b.dataset.m; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
@@ -593,11 +663,14 @@ document.addEventListener('input', e => {
   const t = e.target, f = t.dataset.f; if (!f) return;
   if (f === 'sheetno') { S.sheet.no = +t.value || 0; return; }
   if (f === 'shea') { S.sheet.sel[t.dataset.i] = t.value.replace(/\D/g, ''); return; }
+  if (f === 'sheetUrl') { S.sheetUrl = t.value; return; }
+  if (f === 'cartons') { S.items[+t.dataset.i].cartons = Math.max(0, Math.round(+t.value) || 0); S.sel = new Set(); S.mix = {}; return; }
   if (f === 'start0') S.start0 = +t.value || BRANDS[S.brand].start0;
   else S[f] = t.value;
   S.sel = new Set(); S.mix = {};
 });
 document.addEventListener('change', async e => {
+  if (e.target.id === 'dbcoll') { S.dbColl = e.target.value; render(); return; }
   if (e.target.id !== 'file' || !e.target.files.length) return;
   try { load(await readFile(e.target.files[0])); S.setupOpen = true; render(); } catch (err) { S.msg = '파일을 읽지 못했습니다: ' + err.message; render(); }
 });
