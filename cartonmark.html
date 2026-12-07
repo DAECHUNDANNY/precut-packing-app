@@ -366,7 +366,7 @@ function dropFromRows(rows) {
 const parseRows = rows => S.mode === 'drop' ? dropFromRows(rows) : itemsFromRows(rows);
 // ---------- 본사가 올린 바코드 시트 (구글 스프레드시트) ----------
 // 시트 열: COLLECTION · ITEM · BARCODE (선택: CARTONS)   — 바코드 정보만 올린다
-const BCOLS = {coll:['collection', '컬렉션'], code:['item', 'itemcode', 'code', '품목', '코드', 'category'], barcode:['barcode', '바코드', '바코드번호', 'upc'], cartons:['cartons', '카톤', '카톤수', 'ct']};
+const BCOLS = {coll:['collection', '컬렉션'], code:['item', 'itemcode', 'code', '품목', '코드', 'category'], barcode:['barcode', '바코드', '바코드번호', 'upc'], cartons:['cartons', '카톤', '카톤수', 'ct'], upd:['updated', '갱신', '갱신일', '올린날짜']};
 function sheetCsvUrl(u) {
   u = String(u || '').trim(); if (!u) return '';
   if (/output=csv|tqx=out:csv/.test(u)) return u;                                 // 이미 CSV 주소
@@ -381,7 +381,7 @@ function dbFromRows(rows) {
   Object.entries(BCOLS).forEach(([k, names]) => { const i = hdr.findIndex(h => names.includes(h)); if (i >= 0) idx[k] = i; });
   if (idx.code === undefined || idx.barcode === undefined) return [];
   const g = (r, k) => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
-  return rows.slice(1).filter(r => g(r, 'code') && g(r, 'barcode')).map(r => ({coll:g(r, 'coll'), code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:+g(r, 'cartons').replace(/,/g, '') || 0}));
+  return rows.slice(1).filter(r => g(r, 'code') && g(r, 'barcode')).map(r => ({coll:g(r, 'coll'), code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:+g(r, 'cartons').replace(/,/g, '') || 0, upd:g(r, 'upd')}));
 }
 async function loadSheet() {
   const url = sheetCsvUrl(S.sheetUrl);
@@ -392,10 +392,53 @@ async function loadSheet() {
     const rows = dbFromRows(parseCsv(await res.text()));
     if (!rows.length) throw new Error('COLLECTION · ITEM · BARCODE 열을 찾지 못했습니다 (시트가 "링크가 있는 모든 사용자 보기"인지, 머리글이 맞는지 확인)');
     S.db = {rows, at:Date.now()}; localStorage.setItem('cm_bcdb', JSON.stringify(S.db)); localStorage.setItem('cm_sheet', S.sheetUrl);
-    S.dbMsg = `불러옴: 컬렉션 ${dbColls().length}개 · 품목 ${rows.length}개`;
+    { const u = rows.map(r => r.upd).filter(Boolean).sort().pop(); S.dbMsg = `불러옴: 컬렉션 ${dbColls().length}개 · 품목 ${rows.length}개${u ? ' · 시트 갱신 ' + u : ''}`; }
   } catch (err) {
     S.dbMsg = '불러오지 못했습니다: ' + err.message + (S.db ? ' — 저장해 둔 이전 데이터를 씁니다' : '');
   }
+}
+// 본사 주간 리스트 받기: 본사가 보낸 링크(#dl=주소|코드)를 열면 저장되고, 버튼으로 코드만으로 받는다
+(function () { const m = /^#dl=([^|]+)\|([A-Za-z0-9]+)$/.exec(location.hash || ''); if (!m) return;
+  try { localStorage.setItem('cm_dl', JSON.stringify({url:decodeURIComponent(m[1]), code:m[2]})); } catch (_) {}
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} })();
+function dlCfg() { try { const c = JSON.parse(localStorage.getItem('cm_dl') || 'null'); return c && c.url && c.code ? c : null; } catch (_) { return null; } }
+// 받는 파일 이름에 올린 날짜·시간을 붙인다 (매번 다른 이름): 주간 프리컷 리스트_261208_0052.xlsx
+function stampName(name, at) {
+  const m = /(\d{4})-(\d\d)-(\d\d)\s+(\d\d):(\d\d)/.exec(at || ''), d = new Date(), p = n => String(n).padStart(2, '0');
+  const stamp = m ? `${m[1].slice(2)}${m[2]}${m[3]}_${m[4]}${m[5]}` : `${String(d.getFullYear()).slice(2)}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+  return (name || '주간 프리컷 리스트.xlsx').replace(/\.xlsx$/i, '') + '_' + stamp + '.xlsx';
+}
+async function downloadList() {
+  const c = dlCfg(); if (!c) return;
+  S.dlBusy = true; S.dlMsg = ''; render();
+  try {
+    const res = await fetch(c.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify({action:'getlist', code:c.code})});
+    const j = await res.json();
+    if (!j.ok) throw new Error(/코드/.test(j.error || '') ? '받기 코드가 바뀌었습니다. 본사에 새 링크를 요청하세요' : (j.error || '받지 못했습니다'));
+    const bin = atob(j.data), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const url = URL.createObjectURL(new Blob([u], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+    const a = document.createElement('a'); a.href = url; a.download = stampName(j.name, j.at); document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    S.dlMsg = `받았습니다: ${stampName(j.name, j.at)}${j.at ? ' · ' + j.at : ''}`;
+  } catch (e) { S.dlMsg = '받지 못했습니다: ' + e.message; }
+  S.dlBusy = false; render();
+}
+// 패킹앱(같은 주소의 다른 페이지)이 localStorage 'cm_handoff' 에 남긴 작업: {v,t,buyer,label,po,items:[{code,packs:[{ct,ea}]}]}
+function readHandoff() { try { const h = JSON.parse(localStorage.getItem('cm_handoff') || 'null'); return h && h.v === 1 && Array.isArray(h.items) ? h : null; } catch (_) { return null; } }
+function handoffInfo() {
+  const h = readHandoff(); if (!h) return null;
+  const nos = new Set(h.items.flatMap(i => i.packs.map(p => p.ct))), d = new Date(h.t || 0);
+  return {label:h.label || ({riley:'라일리', andover:'앤도버'}[h.buyer] || ''), po:h.po, items:h.items.length, cartons:nos.size, when:h.t ? `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} 전송` : ''};
+}
+function takeHandoff() {
+  const h = readHandoff(); if (!h || !h.items.length) return false;
+  S.mode = 'main'; S.brand = h.buyer === 'andover' ? 'andover' : 'riley'; S.start0 = BRANDS[S.brand].start0; S.blankNo = false; S.pdfUrl = '';
+  S.po = h.po || ''; if (S.brand === 'andover') S.coll = h.coll || S.coll;
+  S.items = h.items.map(x => ({code:x.code, barcode:'', cartons:0, po:'', coll:'', qty:'', start:0, fromPack:true}));
+  S.mix = {}; h.items.forEach((x, idx) => x.packs.forEach(p => { (S.mix[p.ct] = S.mix[p.ct] || []).push({idx, ea:p.ea ? String(p.ea) : ''}); }));
+  S.fromPack = true; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.msg = '';
+  const n = applyBarcodes(); S.dbMsg = n ? `시트에서 바코드 ${n}개를 채웠습니다` : '';
+  S.setupOpen = false; return true;
 }
 const dbColls = () => [...new Set((S.db?.rows || []).map(r => r.coll || '(컬렉션 없음)'))];
 // 엑셀에서 온 품목 중 바코드가 비어 있는 것을 시트에서 채운다
@@ -459,6 +502,10 @@ function render() {
   if (S.items.length && !S.setupOpen) {
     h += `<div class="card summ"><div><b>${B.name}</b> ${S.mode === 'drop' ? '드롭십' : '본선적'}${S.mode === 'main' && S.blankNo ? ' · 번호 비움' : ''} ${S.mode === 'drop' ? '' : ` · PO ${esc(S.po) || '–'}`} · ${S.items.length}${S.mode === 'drop' ? '건' : '품목'} · ${N.cartons.length}카톤</div><button class="g" style="white-space:nowrap" data-a="setup">설정 변경</button></div>`;
   } else {
+    const dl = dlCfg();
+    if (dl) h += `<div class="card"><div style="font-weight:800;margin-bottom:4px">📥 본사 주간 프리컷 리스트</div><div style="font-size:13px;color:#556;margin-bottom:8px">${esc(S.dlMsg || '버튼을 누르면 본사가 올린 최신 리스트(엑셀)를 받습니다. 구글 계정은 필요 없습니다.')}</div><button class="g" data-a="dllist" style="width:100%" ${S.dlBusy ? 'disabled' : ''}>${S.dlBusy ? '받는 중…' : '주간 리스트 받기'}</button></div>`;
+    const ho = handoffInfo();
+    if (ho) h += `<div class="card" style="border:2px solid #1d6b3a"><div style="font-weight:800;margin-bottom:4px">📦 패킹앱에서 보낸 작업</div><div style="font-size:14px;margin-bottom:8px">${esc(ho.label)} · PO ${esc(ho.po) || '–'} · ${ho.items}품목 · ${ho.cartons}카톤 · ${esc(ho.when)}<br><small style="color:#555">패킹앱에서 정한 카톤 번호와 수량 그대로 가져옵니다. 같은 번호에 여러 품목이면 믹스로 처리됩니다.</small></div><button class="p" data-a="handoff" style="width:100%">이 작업으로 라벨 만들기</button></div>`;
     h += `<div class="card"><h2><i>1</i>구분 · 브랜드 · 엑셀</h2><div class="seg" style="margin-bottom:8px">
       <button data-a="mode" data-m="main" class="${S.mode === 'main' ? 'on' : ''}">본선적<small>카톤 번호를 미리 지정</small></button>
       <button data-a="mode" data-m="drop" class="${S.mode === 'drop' ? 'on' : ''}">드롭십<small>번호는 비워서 출력(수기)</small></button></div><div class="seg">
@@ -500,7 +547,7 @@ function render() {
       h += `<div class="ihead"><b>${esc(it.code)}</b><span>#${it._s}~${it._e} · ${cs.length}카톤${nd ? ` · 출력 ${nd}` : ''}</span></div><div class="grid">${cs.map(chip(done)).join('')}</div>`;
     });
     const ex = N.cartons.filter(c => c.extra);
-    if (ex.length) h += `<div class="ihead"><b>추가 카톤</b><span>믹스</span></div><div class="grid">${ex.map(chip(done)).join('')}</div>`;
+    if (ex.length) h += `<div class="ihead"><b>${S.fromPack ? '패킹앱 카톤' : '추가 카톤'}</b><span>${S.fromPack ? '같은 번호는 믹스' : '믹스'}</span></div><div class="grid">${ex.map(chip(done)).join('')}</div>`;
     const first = sel[0] || N.cartons[0];
     if (first) h += `<details class="prevbox"><summary>라벨 모양 보기 (#${first.no})</summary><div class="prev">${svgOf(S.brand, entriesOf(first)[0], 4)}<div class="cap">${B.w}×${B.h}mm · 한 카톤에 ${B.copies}장${first.mix ? ' · 품목별로 ' + first.parts.length + '종' : ''}</div></div></details>`;
     h += `</div><div style="height:90px"></div>`;
@@ -570,7 +617,7 @@ function load(items) {
     const cs = [...new Set(items.map(i => i.coll).filter(Boolean))];
     if (cs.length > 1) { S.allItems = items; S.pickColls = cs; S.items = []; S.mix = {}; S.sel = new Set(); S.msg = `파일에 컬렉션이 ${cs.length}개 있습니다. 하나를 고르세요`; render(); return; }
   }
-  S.items = items; S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.pdfUrl = '';
+  S.fromPack = false; S.items = items; S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.pdfUrl = '';
   S.msg = items.length ? '' : '품목을 읽지 못했습니다. 열 이름(ITEM, BARCODE, CARTONS)을 확인하세요.';
   if (items.length) { S.po = S.po || items.find(i => i.po)?.po || ''; S.coll = S.coll || items.find(i => i.coll)?.coll || ''; if (S.mode === 'main') { const n = applyBarcodes(); if (n) S.dbMsg = `시트에서 바코드 ${n}개를 채웠습니다`; } }
   render();
@@ -603,6 +650,8 @@ document.addEventListener('click', async e => {
   if (a === 'hundred') S.hundred = b.dataset.v === '1';
   if (a === 'blankno') { S.blankNo = b.dataset.v === '1'; S.pdfUrl = ''; S.toast = {text:S.blankNo ? '카톤 번호를 비워서 출력합니다 (매직으로 기입)' : '카톤 번호를 찍어서 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
   if (a === 'mode') { S.mode = b.dataset.m; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
+  if (a === 'dllist') { if (!S.dlBusy) downloadList(); return; }
+  if (a === 'handoff') { if (!takeHandoff()) { S.msg = '패킹앱에서 보낸 작업을 읽지 못했습니다'; } return render(); }
   if (a === 'setup') S.setupOpen = !S.setupOpen;
   if (a === 'nobc') { S.noBc = !S.noBc; S.toast = {text:S.noBc ? '바코드 없이 출력합니다 (자리는 비워 둠)' : '바코드를 넣어 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
   if (a === 'demo') { S.po = S.po || 'TEST-5000'; if (S.brand === 'andover') S.coll = S.coll || 'SAMPLE COLLECTION BY TEST'; load(parseRows(parseCsv(demoOf()))); S.setupOpen = true; return render(); }
