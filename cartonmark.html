@@ -68,7 +68,7 @@ details.card.more{padding:6px 14px}
 .mchk{width:44px;height:44px;border:2px solid #cdd3df;border-radius:10px;background:#fff;font-size:24px;font-weight:800;color:#fff;flex:none}.mrow.on .mchk{background:#e8590c;border-color:#e8590c}.mrow.on .mchk:disabled,.mchk:disabled{opacity:1;background:#9aa3b5;border-color:#9aa3b5}
 .mn{flex:1;min-width:0}.mn b{display:block;font-size:15px;word-break:break-all}.mn small{color:#667;font-size:12px}
 .sh-f{display:flex;align-items:center;gap:8px;margin-top:10px;border-top:1px solid #e3e6ee;padding-top:10px}.sh-f span{flex:1;font-size:14px}.sh-f b{font-size:20px}
-.toast{position:fixed;left:12px;right:12px;bottom:92px;z-index:30;background:#14213d;color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:16px}.toast button{border:0;background:#fff;color:#14213d;border-radius:8px;height:34px;padding:0 12px;font-weight:800}
+.toast.top{bottom:auto!important;top:12px}.toast{position:fixed;left:12px;right:12px;bottom:92px;z-index:30;background:#14213d;color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:16px}.toast button{border:0;background:#fff;color:#14213d;border-radius:8px;height:34px;padding:0 12px;font-weight:800}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block}#printArea svg{display:block;page-break-after:always;break-after:page}}
 </style>
@@ -473,7 +473,7 @@ function applyBarcodes() {
     if (it.barcode) return;
     const hits = S.db.rows.filter(r => r.code === it.code);
     const hit = (S.dbColl && hits.find(r => lab(r) === S.dbColl)) || hits[0];
-    if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; }
+    if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; if (S.brand === 'andover' && !S.coll && hit.coll) S.coll = hit.coll; if (!S.po && hit.po) S.po = hit.po; }
   });
   return n;
 }
@@ -607,7 +607,7 @@ function render() {
       <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>
       <div class="actions"><a class="p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.pdfUrl}" download="${esc(S.pdfName)}">저장 / 열기</a><button class="p" style="background:#14213d" data-a="share">공유 → 프린터 앱</button></div>
       <small style="display:block;margin-top:8px;color:#445;line-height:1.6">① <b>공유 → Zebra Print</b> 를 누르거나, ② 저장한 PDF 를 열어 <b>인쇄 → Zebra Print</b> 를 고르세요.<br>Zebra Print 앱 설정(처음 한 번): 용지 크기 <b>${B.w}×${B.h}mm</b> · 미디어 유형 <b>간격/노치</b> · 미디어 처리 <b>페이지에 맞추기</b>. 블루투스는 <b>클래식</b> 연결이어야 합니다.<br>앱의 <b>매수는 1</b> 로 두세요 (${B.copies}장은 PDF 에 이미 들어 있습니다).</small></div>`;
-  if (S.toast) h += `<div class="toast">${esc(S.toast.text)}<button data-a="undo">되돌리기</button></div>`;
+  if (S.toast) h += `<div class="toast${S.pdfUrl || S.sheet ? ' top' : ''}">${esc(S.toast.text)}<button data-a="undo">되돌리기</button></div>`;
   const keep = document.activeElement?.dataset?.f;
   $('#app').innerHTML = h;
   if (keep) { const el = document.querySelector(`[data-f="${keep}"]`); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {} } }
@@ -732,7 +732,7 @@ document.addEventListener('click', async e => {
   }
   // 출력
   if (a === 'pdf' || a === 'print') {
-    const list = chosen(N), B = BRANDS[S.brand]; if (!list.length) return;
+    const list = chosen(N), B = BRANDS[S.brand]; if (!list.length) { S.toast = {text:'선택된 카톤이 없습니다 — [전부 선택]을 눌러 주세요', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 4000); return render(); }
     const ents = list.flatMap(entriesOf), redo = list.filter(c => doneSet().has(c.no)).length;
     if (redo && !confirm(`이미 출력한 카톤 ${redo}개가 들어 있습니다.\n그래도 다시 출력할까요?`)) return;
     if (a === 'print') {

@@ -1675,7 +1675,7 @@ const common = () => `<div class="card">${job.orders ? job.orders.map(o => `<div
   ${job.buyer === 'riley' ? `<div><label class="sm">부자재 추가 C/T</label><input data-j="acc" inputmode="numeric" value="${job.acc || ''}" placeholder="없음"></div>` : ''}
   <div><label class="sm">시작 카턴번호</label><input data-j="start0" inputmode="numeric" value="${job.start0}"></div>
   <div><label class="sm">품목 번호 방식</label><select data-j="step" class="big" style="height:44px;font-size:15px"><option value="hundred" ${job.step==='hundred'?'selected':''}>100단위</option><option value="seq" ${job.step==='seq'?'selected':''}>이어서</option></select></div></div>
-  <div class="chips"><button data-a="additem">＋ 품목 추가</button><button data-a="mode">${job.mode==='pack'?'수량 입력 방식으로':'박스에 담기 방식으로'}</button><button data-a="del">작업 삭제</button><button data-a="json">10번용 JSON 복사</button></div></div>`;
+  <div class="chips"><button data-a="additem">＋ 품목 추가</button><button data-a="mode">${job.mode==='pack'?'수량 입력 방식으로':'박스에 담기 방식으로'}</button><button data-a="del">작업 삭제</button><button data-a="json">10번용 JSON 복사</button>${job.drop || job.buyer==='trendfulla' ? '' : '<button data-a="cm">카톤마크 출력</button>'}</div></div>`;
 const title = () => esc(job.orders ? `합본 ${job.orders.length}구좌 · ${BUYERS[job.buyer]}` : `${job.drop ? who(job.label)+' 드롭십' : job.order || BUYERS[job.buyer]} ${job.drop?'':job.name}`);
 const bottom = (left, cts, extra, ready) => `<div class="bottom"><div class="in"><div class="total">${left}<b>${cts} C/T</b></div>${extra}<button class="primary" data-a="pdf" ${ready?'':'disabled'}>미리보기 →</button></div></div>`;
 
@@ -2294,7 +2294,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1204-47';
+const VER = '1208-48';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -2544,6 +2544,15 @@ document.addEventListener('click', async e => {
   if (a==='pdf') return checkedPreview();
   if (a==='closep') { if (history.state?.view === 'preview') return history.back(); document.body.classList.remove('preview'); return render(); }
   if (a==='print') return print();
+  if (a==='cm') {   // 카톤마크 페이지(같은 주소의 cartonmark.html)로 지금 작업의 카톤 번호·수량을 넘긴다
+    const ent = entries().list, items = [];
+    job.items.forEach((it, k) => { const m = new Map();
+      (ent[k] || []).forEach(r => { for (let c = r.s; c <= r.e && c - r.s < 500; c++) m.set(c, (m.get(c) || 0) + (+r.ea || 0)); });
+      if (m.size) items.push({code:it.kind, packs:[...m].sort((x, y) => x[0] - y[0]).map(([ct, ea]) => ({ct, ea}))}); });
+    if (!items.length) return toast('카턴 번호가 정해진 품목이 없습니다');
+    try { localStorage.setItem('cm_handoff', JSON.stringify({v:1, t:Date.now(), buyer:job.buyer, label:BUYERS[job.buyer], po:job.po || '', items})); }
+    catch (_) { return toast('이 브라우저에서는 넘길 수 없습니다'); }
+    location.href = 'cartonmark.html'; return; }
   if (a==='json') { const t = toJson(); try { await navigator.clipboard.writeText(t); toast('복사했습니다'); } catch (_) { prompt('길게 눌러 전체 복사하세요', t); } return; }
   if (!job) return;
   if (a === 'boxmgr') { sheetCt = b.dataset.ct ? +b.dataset.ct : job.boxes[box]; moving = -1; if (b.dataset.ct) box = Math.max(0, job.boxes.indexOf(+b.dataset.ct)); save(); return render(); }
