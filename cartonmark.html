@@ -1079,7 +1079,7 @@ document.addEventListener('change', async e => {
   if (e.target.id !== 'file' || !e.target.files.length) return;
   try { load(await readFile(e.target.files[0])); S.setupOpen = true; render(); } catch (err) { S.msg = '파일을 읽지 못했습니다: ' + err.message; render(); }
 });
-{ const tm = /^#test=(riley|andover)$/.exec(location.hash || ''); if (tm) startTest(tm[1]); else { const r = readSession(); if (r) S.resume = r; } }
+{ const tm = /^#test=(riley|andover)$/.exec(location.hash || ''); if (tm) startTest(tm[1]); else { const r = readSession(); if (r && !handoffInfo()) S.resume = r; } }   // 패킹앱에서 새 작업이 넘어왔으면 그게 우선(이어하기 창이 가리지 않게)
 render();
 if (S.sheetUrl) {
   if (!S.db) S.dbMsg = '바코드 목록을 불러오는 중…';
