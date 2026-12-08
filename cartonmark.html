@@ -174,6 +174,28 @@ function barcodeOps(ops, digits, x0, y0, h, mw, digitSize) {
   const w = textW(txt, digitSize, false);
   ops.push({t:'text', x:x0 + (bits.length * mw - w) / 2, y:y0 + h + digitSize * PT + 1.2, s:txt, size:digitSize});
 }
+// ---------- 사람 작성 카톤마크의 바코드 모양: 제목(품목 코드) · 양끝/가운데 긴 막대 · 큰 숫자(첫·끝 자리는 바깥) ----------
+// 라일리/앤도버 '프리컷 카톤마크' 기존 파일의 바코드 그림을 픽셀 단위로 읽어 옮긴 치수(mm). 12자리(UPC-A)만 이 모양, 13자리는 기존 방식.
+const BC_STYLE = {
+  riley:   {mw:0.458, h:20.2, ext:2.2, titleBase:5.13, barsTop:9.52, digitBase:33.7, dSize:14.0, tSize:14.4, barsLeft:5.25, gap:1.7},
+  andover: {mw:0.401, h:7.0, ext:2.2, titleBase:3.2, barsTop:4.9, digitBase:15.5, dSize:12.8, tSize:10.5, barsLeft:3.35, gap:1.35},
+};
+function upcBlockOps(ops, brand, digits, title, x0, y0) {
+  const g = BC_STYLE[brand], bits = ean13Bits(digits), xb = x0 + g.barsLeft, xe = xb + 95 * g.mw;
+  const isExt = m => m <= 9 || (m >= 45 && m <= 49) || m >= 85;           // 시작 가드+첫 자리, 가운데 가드, 끝 자리+끝 가드
+  for (let i = 0, run = 0, ext = false; i <= 95; i++) {
+    const on = i < 95 && bits[i] === '1', e = on && isExt(i);
+    if (run && (!on || e !== ext)) { ops.push({t:'rect', x:xb + (i - run) * g.mw, y:y0 + g.barsTop, w:run * g.mw, h:g.h + (ext ? g.ext : 0)}); run = 0; }
+    if (on) { if (!run) ext = e; run++; }
+  }
+  const dig = digits.length === 12 ? digits : digits.slice(1), dy = y0 + g.digitBase, put = (ch, cx) => ops.push({t:'text', x:cx - textW(ch, g.dSize, false) / 2, y:dy, s:ch, size:g.dSize, bold:false});
+  put(dig[0], xb - g.gap - textW('0', g.dSize, false) / 2);                                    // 첫 자리 (왼쪽 바깥)
+  const slot = (m0, m1, from) => { const w = (m1 - m0) * g.mw / 5; for (let i = 0; i < 5; i++) put(dig[from + i], xb + m0 * g.mw + (i + 0.5) * w); };
+  slot(10, 45, 1); slot(50, 85, 6);                                                              // 가운데 가드 양쪽의 5자리씩
+  put(dig[11], xe + g.gap + textW('0', g.dSize, false) / 2);                                    // 끝 자리 (오른쪽 바깥)
+  const maxW = 95 * g.mw + 2 * (g.gap + 2.6), tsz = Math.min(g.tSize, g.tSize * maxW / Math.max(maxW, textW(title, g.tSize, true)));
+  if (title) ops.push({t:'text', x:(xb + xe) / 2 - textW(title, tsz, true) / 2, y:y0 + g.titleBase, s:String(title), size:tsz, bold:true});
+}
 // ---------- 드롭십: 17번 프로그램(dropship_carton_core.py)의 바이어 프로필·줄 구성과 같게 ----------
 const RB = 'Riley Blake Designs', AF = 'ANDOVER FABRICS INC';
 const DPROF = {
@@ -256,11 +278,11 @@ function pdropRiley(e) {                       // 참고본: 1006 RILEY TWO GREE
   t(40.2, rows.po, `PO NO : ${pos}`, 16.9); t(40.2, rows.item, `ITEM : ${itemTxt}`, 16.9);
   t(40.2, rows.qty, "Q'TY :", 16.9, 40);
   const qs = e.blank ? '' : (total ? `${fmtN(total)} EA` : 'EA'), qy = rows.qty * Y; if (qs) ops.push({t:'text', x:234.2 * X - textW(qs, 16.9, false), y:qy, s:qs, size:16.9, bold:false});
-  t(48.9, rows.ct, 'C/T NO :', 16.9, 40); if (no) t(190.4, rows.ct, String(no), 16.9, 40);
+  t(40.2, rows.ct, 'C/T NO :', 16.9, 44); if (no) t(190.4, rows.ct, String(no), 16.9, 40);      // C/T NO 는 다른 줄과 같은 왼쪽 위치(참고본의 한 칸 들여쓰기는 쓰지 않음)
   t(40.2, rows.made, 'MADE IN KOREA', 16.9, 80);
   if (e.blank) ops.push({t:'rect', x:234.2 * X - 38, y:qy + 1.2, w:38, h:0.35}, {t:'rect', x:190.4 * X, y:rows.ct * Y + 1.2, w:30, h:0.35});
   const one = parts.length === 1 ? items[0] : null, bc = one ? normBarcode(one.barcode) : null;      // 믹스(품목이 둘 이상)면 바코드를 넣지 않는다
-  if (one && !S.noBc && bc.digits.length >= 12) barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9);
+  if (one && !S.noBc && bc.digits.length >= 12) { if (bc.digits.length === 12) upcBlockOps(ops, 'riley', bc.digits, one.code, 90.0, 58.5); else barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9); }
   return ops;
 }
 function pdropAndover(e) {                     // 참고본: (1201) JN HARPER · (1208) 2GZ · (1204) MAKOWER (A4 가로 61%, 맑은 고딕)
@@ -315,35 +337,38 @@ function labelOps(brand, e) {
   const t = (x, y, str, size, bold, maxW, minSize, lines) => putText(ops, x, y, str, size, bold, maxW || (B.w - x - 6), minSize || 6.5, lines || 2);
   const tr = (xr, y, str, size, bold) => { if (str) ops.push({t:'text', x:xr - textW(str, size, bold), y, s:String(str), size, bold}); };   // 오른쪽 맞춤
   const qty = e.blank ? '' : (e.ea || it.qty || '');
+  // 사람 작성 카톤마크(라일리 'DCU-1811 프리컷 케이스마크' · 앤도버 'PRECUT CARTON MARK (DCU-1973)')의 글자 위치·크기를 PDF 로 읽어 옮긴 좌표
   if (brand === 'riley') {
-    const L = 12, R = B.w - 10, F = 16.7;                 // 16.7pt = 기존 'RILEY BLAKE DESIGNS' 폭 65.7mm 와 같게
-    t(L, 14, B.title, F, false, R - L, 10, 1);
-    t(L, 27, `PO NO : ${po}`, F, false, R - L, 8, 2);
-    t(L, 40, 'ITEM :', F, false, 24, 10, 1);   t(L + 22, 40, it.code, F, false, R - L - 22, 8, 2);
-    t(L, 53, "Q'TY :", F, false, 24, 10, 1);   if (qty) t(L + 22, 53, qty, F, false, 38, 8, 1); tr(86, 53, 'EA', F, false);
-    t(L, 77, 'C/T NO :', F, false, 30, 10, 1);
-    const cx = L + textW('C/T NO : ', F, false); t(cx, 77, no, F, true, 84 - cx, 9, 1);
-    if (e.blank) { ops.push({t:'rect', x:L + 22, y:54.4, w:38, h:0.35}, {t:'rect', x:cx, y:78.4, w:84 - cx, h:0.35}); }
-    t(L, 90, 'MADE IN KOREA', F, false, 70, 9, 1);
-    if (showBc) barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9);
+    const L = 14.2, R = B.w - 10, F = 16.7, Yk = 0.935;                    // 16.7pt = 기존 'RILEY BLAKE DESIGNS' 폭 65.7mm 와 같게, 세로는 참고본 칸(105mm)→라벨(100mm)에 아래 여백 6.5mm 를 남기도록 0.935배
+    const Y = yr => yr * Yk * PT, rowY = {name:39.7, po:79.7, item:119.7, qty:159.6, ct:239.1, made:279.5};
+    t(L, Y(rowY.name), B.title, F, false, R - L, 10, 1);
+    t(L, Y(rowY.po), `PO NO : ${po}`, F, false, R - L, 8, 2);
+    t(L, Y(rowY.item), 'ITEM :', F, false, 24, 10, 1);   t(35.1, Y(rowY.item), it.code, F, false, R - 35.1, 8, 2);
+    t(L, Y(rowY.qty), "Q'TY :", F, false, 24, 10, 1);   if (qty) t(35.1, Y(rowY.qty), qty, F, false, 38, 8, 1); t(75.9, Y(rowY.qty), 'EA', F, false, 14, 8, 1);
+    t(L, Y(rowY.ct), 'C/T NO :', F, false, 30, 10, 1);
+    const cx = L + textW('C/T NO : ', F, false); t(cx, Y(rowY.ct), no, F, true, 84 - cx, 9, 1);
+    if (e.blank) { ops.push({t:'rect', x:35.1, y:Y(rowY.qty) + 1.1, w:38, h:0.35}, {t:'rect', x:cx, y:Y(rowY.ct) + 1.1, w:84 - cx, h:0.35}); }
+    t(L, Y(rowY.made), 'MADE IN KOREA', F, false, 70, 9, 1);
+    if (showBc) { if (bc.digits.length === 12) upcBlockOps(ops, 'riley', bc.digits, it.code, 90.0, 58.5); else barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9); }
   } else {
-    const L = 10, W = B.w - 2 * L, F = 10;
-    t(L, 14, B.title, 13, true, W, 9, 1);
-    t(L, 33, `STYLE: ${S.style}`, F, false, W, 7, 1);
-    t(L, 42, `CATEGORY: ${it.code}`, F, false, W, 6.5, 2);
-    t(L, 51, `COLLECTION: ${coll}`, 7, false, W, 5.5, 2);
-    t(L, 64, 'BARCODE:', F, false, 40, 7, 1);
-    if (showBc) barcodeOps(ops, bc.digits, 38, 56, 16, 0.5, 8);
-    t(L, 85, 'ITEM: WOVEN FABRIC 100% COTTON', F, false, W, 7, 1);
-    t(L, 94, `PO:   ${po}`, F, false, W, 7, 2);
-    const UR = L + 71.6, VR = L + 52.9;                    // PCS/KG 와 숫자 오른쪽 끝
-    t(L, 103, 'TOTAL UNITS:', F, false, 40, 7, 1); if (qty) tr(VR, 103, qty, F, false); tr(UR, 103, 'PCS', F, false);
-    t(L, 112, 'GROSS WEIGHT:', F, false, 40, 7, 1); tr(VR, 112, '21', F, false); tr(UR, 112, 'KG', F, false);
-    t(L, 121, 'NET WEIGHT:', F, false, 40, 7, 1);   tr(VR, 121, '19.50', F, false); tr(UR, 121, 'KG', F, false);
-    t(L, 130, 'CARTON NUMBER:', F, false, 40, 7, 1);
-    const cx = L + textW('CARTON NUMBER: ', F, false); t(cx, 130, no, F, true, B.w - 8 - cx, 7, 1);
-    if (e.blank) { ops.push({t:'rect', x:VR - 24, y:104.4, w:24, h:0.35}, {t:'rect', x:cx, y:131.4, w:B.w - 8 - cx, h:0.35}); }
-    t(L, 139, 'COUNTRY OF ORIGIN: KOREA', F, true, W, 7, 1);
+    const k = 0.773, WPT = B.w / PT, HPT = B.h / PT, xoff = (WPT - 293 * k) / 2, top0 = (HPT - 491 * k) / 2;   // 참고본 한 줄 블록(293×491pt)을 라벨에 맞춰 줄임
+    const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (top0 + (yr - 49.6) * k) * PT, Z = sz => sz * k, W2 = B.w - 2 * X(52);
+    const T = (xr, yr, str, size, bold, maxW, minSz, lines) => putText(ops, X(xr), Yb(yr), str, Z(size), bold, maxW || (B.w - X(xr) - 6), minSz || 6, lines || 1);
+    const TR = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr) - textW(str, Z(size), bold), y:Yb(yr), s:String(str), size:Z(size), bold}); };
+    T(52, 61.9, B.title, 17.1, true, W2, 9);
+    T(52, 134.2, `STYLE: ${S.style}`, 13.4, false, W2, 7);
+    T(52, 172.1, `CATEGORY: ${it.code}`, 13.4, false, W2, 6.5, 2);
+    T(52, 208.9, `COLLECTION: ${coll}`, 9.1, false, W2, 5.5, 2);
+    T(52, 259.9, 'BARCODE:', 13.4, false, 40, 7);
+    if (showBc) { if (bc.digits.length === 12) upcBlockOps(ops, 'andover', bc.digits, it.code, X(178.7), Yb(227.4)); else barcodeOps(ops, bc.digits, 38, 56, 16, 0.5, 8); }
+    T(52, 310.2, 'ITEM: WOVEN FABRIC 100% COTTON', 13.4, false, W2, 7);
+    T(52, 348.1, 'PO:', 13.4, false, 20, 7); T(85.6, 348.1, po, 13.4, false, B.w - X(85.6) - 6, 7, 2);
+    T(52, 386.0, 'TOTAL UNITS:', 13.4, false, 40, 7); if (qty) TR(260.4, 386.0, qty, 13.4, false); TR(333.8, 386.0, 'PCS', 13.4, false);
+    T(52, 423.9, 'GROSS WEIGHT:', 13.4, false, 40, 7); TR(260.4, 423.9, '21', 13.4, false); TR(333.7, 423.9, 'KG', 13.4, false);
+    T(52, 461.9, 'NET WEIGHT:', 13.4, false, 40, 7);   TR(260.4, 461.9, '19.50', 13.4, false); TR(333.7, 461.9, 'KG', 13.4, false);
+    T(52, 499.8, 'CARTON NUMBER:', 13.4, false, 40, 7); if (no) TR(333.5, 499.8, String(no), 14.6, true);
+    if (e.blank) { ops.push({t:'rect', x:X(200), y:Yb(386.0) + 1.1, w:X(260.4) - X(200), h:0.35}, {t:'rect', x:X(215), y:Yb(499.8) + 1.1, w:X(333.5) - X(215), h:0.35}); }
+    T(52.1, 537.7, 'COUNTRY OF ORIGIN: KOREA', 13.4, true, W2, 7);
   }
   return ops;
 }
