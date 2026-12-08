@@ -232,7 +232,82 @@ function dropOps(brand, e) {
 }
 
 // 기존 카톤마크(PO정리 프로그램 출력본)와 같은 톤: 전부 같은 크기·보통 굵기, 줄 순서·칸 위치 동일. 카톤 번호만 빈칸 자리에 같은 크기로 채운다.
+// ---------- 프리컷 드롭십 라벨 (NAS 참고본 '드롭쉽 프리컷 케이스마크' 의 글자 위치·크기를 그대로 옮김) ----------
+// 한 카톤 = 라벨 한 종류: 맨 위에 받는 곳 이름, 카톤에 든 품목을 모두 적고(믹스), 수량은 카톤 합계. 믹스가 되면 바코드는 넣지 않는다.
+const pdUniq = a => [...new Set(a.filter(Boolean))];
+function pdConsignee(cons, brand) {
+  const c = String(cons || '').trim(), u = c.toUpperCase(), R = brand === 'riley';
+  if (/TWO GREEN ZEBRAS|2GZ/.test(u)) return {l1:R ? 'TWO GREEN ZEBRAS PTY LTD' : 'Two Green Zebras Pty Ltd', is2gz:true};
+  if (/JN\s*HARPER/.test(u)) return {l1:R ? 'JN HARPER' : 'JN Harper'};
+  if (/CONCORD|MAKOWER/.test(u)) return {l1:'CONCORD FABRICS UK (MAKOWER)', noAF:true};
+  if (/QUILT/.test(u)) return {l1:u, noRBD:true};
+  return {l1:R ? u : c.toLowerCase().replace(/\b\w/g, m => m.toUpperCase())};
+}
+const riAbbr = c => { c = String(c || '').toUpperCase(); if (/^KT-/.test(c)) return c; if (/^HEADER/.test(c)) return 'HEADER'; const m = /^(ASY-)?(FQ|F8|2S|1S|3S|10|5|RP|1YD|1PD|1P)-/.exec(c); if (!m) return c; return m[2] === '10' ? '10"' : m[2] === '5' ? '5"' : m[2]; };
+const pdTotal = parts => parts.reduce((n, p) => n + (+String(p.ea || '').replace(/,/g, '') || 0), 0);
+function pdropRiley(e) {                       // 참고본: 1006 RILEY TWO GREEN ZEBRAS 드롭십 프리컷 케이스마크 (A4 2×2, 돋움 16.9pt)
+  const B = BRANDS.riley, ops = [], parts = e.parts, items = parts.map(p => p.item), cn = pdConsignee(e.cons, 'riley');
+  const Y = 100 / 105 * PT, X = PT;                                  // 참고본 칸(105mm 높이) → 라벨(100mm 높이)
+  const t = (xr, yr, str, size, maxW) => putText(ops, xr * X, yr * Y, str, size, false, maxW || (B.w - xr * X - 6), 8, 1);
+  const pos = pdUniq(items.map(i => { const po = i.po || S.po; return po ? (i.coll ? `${po}-${i.coll}` : po) : ''; })).join(', ');
+  const itemTxt = pdUniq(items.map(i => riAbbr(i.code))).join(', '), total = pdTotal(parts), no = (S.blankNo || e.blank) ? '' : e.no;
+  const rows = cn.noRBD ? {name:39.2, po:85.8, item:132.9, qty:172.7, ct:233.8, made:273.7} : {name:39.2, rbd:69.6, po:108.0, item:155.1, qty:194.9, ct:233.8, made:273.7};
+  t(40.2, rows.name, cn.l1, 16.9); if (rows.rbd) t(40.0, rows.rbd, 'RILEY BLAKE DESIGNS', 15.6);
+  t(40.2, rows.po, `PO NO : ${pos}`, 16.9); t(40.2, rows.item, `ITEM : ${itemTxt}`, 16.9);
+  t(40.2, rows.qty, "Q'TY :", 16.9, 40);
+  const qs = e.blank ? '' : (total ? `${fmtN(total)} EA` : 'EA'), qy = rows.qty * Y; if (qs) ops.push({t:'text', x:234.2 * X - textW(qs, 16.9, false), y:qy, s:qs, size:16.9, bold:false});
+  t(48.9, rows.ct, 'C/T NO :', 16.9, 40); if (no) t(190.4, rows.ct, String(no), 16.9, 40);
+  t(40.2, rows.made, 'MADE IN KOREA', 16.9, 80);
+  if (e.blank) ops.push({t:'rect', x:234.2 * X - 38, y:qy + 1.2, w:38, h:0.35}, {t:'rect', x:190.4 * X, y:rows.ct * Y + 1.2, w:30, h:0.35});
+  const one = parts.length === 1 ? items[0] : null, bc = one ? normBarcode(one.barcode) : null;      // 믹스(품목이 둘 이상)면 바코드를 넣지 않는다
+  if (one && !S.noBc && bc.digits.length >= 12) barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9);
+  return ops;
+}
+function pdropAndover(e) {                     // 참고본: (1201) JN HARPER · (1208) 2GZ · (1204) MAKOWER (A4 가로 61%, 맑은 고딕)
+  const B = BRANDS.andover, parts = e.parts, items = parts.map(p => p.item), cn = pdConsignee(e.cons, 'andover');
+  const codes = pdUniq(items.map(i => String(i.code).toUpperCase())), colls = pdUniq(items.map(i => i.title || i.coll || S.coll)), pos = pdUniq(items.map(i => i.po || S.po)).join(', ');
+  const total = pdTotal(parts), no = (S.blankNo || e.blank) ? '' : e.no, hasColl = !cn.is2gz && colls.length > 0, WREF = 280, HPT = B.h / PT, WPT = B.w / PT;
+  const build = k => {
+    const maxW = WREF * k * PT, ops = [], rows = [];
+    const wrapPref = (pref, list) => {                       // 항목은 쉼표 자리에서만 줄을 바꾼다 (참고본과 같게). 한 줄에 안 들어가면 12.2 → 11 → 10pt 로 줄여 본다
+      for (const base of [12.2, 11.0, 10.0]) { const size = base * k, pw = textW(pref, size, false), room = Math.max(10, maxW - pw), one = list.join(', ');
+        if (textW(one, size, false) <= room) return {pref, pw, ls:[one], size};
+        if (base === 10.0) { const ls = []; let cur = '';
+          list.forEach((tok, i) => { const piece = tok + (i < list.length - 1 ? ',' : ''), cand = cur ? cur + ' ' + piece : piece;
+            if (!cur || textW(cand, size, false) <= room) cur = cand; else { ls.push(cur); cur = piece; } });
+          if (cur) ls.push(cur);
+          return {pref, pw, ls:ls.flatMap(l => textW(l, size, false) > room ? wrapLines(l, size, false, room) : [l]), size}; } }
+    };
+    const cat = wrapPref('CATEGORY: ', codes), col = hasColl ? wrapPref('COLLECTION: ', colls) : null;
+    let y = 0; const at = {}; at.name = y;
+    if (!cn.noAF) { y += 39.4; at.af = y; y += 40.8; } else y += 80.2;
+    at.style = y;
+    y += hasColl ? 39.4 : (cat.ls.length >= 2 ? 30.5 : 39.4); at.cat = y; y += 17.8 * (cat.ls.length - 1);
+    if (hasColl) { y += 36.6; at.col = y; y += 16.4 * (col.ls.length - 1); y += 37.3; } else y += cat.ls.length >= 2 ? 31.6 : 39.8;
+    at.item = y; y += 39.8; at.po = y; y += 39.7; at.total = y; y += 39.7; at.gross = y; y += 39.7; at.net = y; y += 39.8; at.ct = y; y += 39.7; at.made = y;
+    return {at, cat, col, last:y, maxW};
+  };
+  let k = 0.83, L = build(k); const inkH = L2 => (L2.last + 0.22 * 13.4 + 0.72 * 17.2) * k, avail = HPT - 2 * (8 / PT);
+  if (inkH(L) > avail) { k *= avail / inkH(L); L = build(k); }
+  const xoff = (WPT - 282 * k) / 2, yoff = (HPT - inkH(L)) / 2 + 0.72 * 17.2 * k, ops = [];
+  const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (yoff + yr * k) * PT, S1 = (sz) => sz * k;
+  const T = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
+  const TR = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr) - textW(str, S1(size), !!bold), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
+  T(52.6, L.at.name, cn.l1, 17.2, true); if (!cn.noAF) T(52.6, L.at.af, 'ANDOVER FABRICS INC', 17.2, true);
+  T(52.0, L.at.style, 'STYLE: A', 13.4);
+  const drawWrap = (w, yr) => { ops.push({t:'text', x:X(51.7), y:Yb(yr), s:w.pref, size:w.size, bold:false}); w.ls.forEach((ln, i) => ops.push({t:'text', x:X(51.7) + w.pw, y:Yb(yr + i * (w === L.cat ? 17.8 : 16.4)), s:ln, size:w.size, bold:false})); };
+  drawWrap(L.cat, L.at.cat); if (L.col) drawWrap(L.col, L.at.col);
+  T(52.0, L.at.item, 'ITEM: WOVEN FABRIC 100% COTTON', 13.4); T(52.0, L.at.po, 'PO:', 13.4); T(85.6, L.at.po, pos, 13.4);
+  T(52.0, L.at.total, 'TOTAL:', 13.4); if (!e.blank) TR(260.4, L.at.total, total ? fmtN(total) : '', 13.4); TR(333.7, L.at.total, 'EA', 13.4);
+  T(52.0, L.at.gross, 'GROSS WEIGHT:', 13.4); TR(260.4, L.at.gross, '21', 13.4); TR(333.7, L.at.gross, 'KG', 13.4);
+  T(52.0, L.at.net, 'NET WEIGHT:', 13.4); TR(260.4, L.at.net, '19.50', 13.4); TR(333.7, L.at.net, 'KG', 13.4);
+  T(52.0, L.at.ct, 'CARTON NUMBER:', 13.4); if (no) TR(333.5, L.at.ct, String(no), 14.6, true);
+  T(52.1, L.at.made, 'COUNTRY OF ORIGIN: KOREA', 13.4, true);
+  if (e.blank) { const wl = 0.35; ops.push({t:'rect', x:X(150), y:Yb(L.at.total) + 1.2, w:X(260.4) - X(200), h:wl}, {t:'rect', x:X(215), y:Yb(L.at.ct) + 1.2, w:X(333.5) - X(215), h:wl}); }
+  return ops;
+}
 function labelOps(brand, e) {
+  if (e.pd) return brand === 'riley' ? pdropRiley(e) : pdropAndover(e);
   if (S.mode === 'drop') return dropOps(brand, e);
   const B = BRANDS[brand], ops = [], it = e.item, no = (S.blankNo || e.blank) ? '' : e.no;
   const po = it.po || S.po, coll = it.coll || S.coll, bc = normBarcode(it.barcode);
@@ -296,7 +371,7 @@ function buildPdf(brand, entries) {
   obj(4, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
   const cache = new Map();
   pages.forEach((e, i) => {
-    const key = e.item.code + '|' + e.no + '|' + (e.ea || '');
+    const key = e.pd ? 'pd|' + e.no + '|' + (e.cons || '') + '|' + e.parts.map(p => p.item.code + ':' + (p.ea || '')).join(',') : e.item.code + '|' + e.no + '|' + (e.ea || '');
     let stream = cache.get(key);
     if (!stream) {
       stream = '0 g\n' + labelOps(brand, e).map(o => o.t === 'rect'
@@ -378,7 +453,7 @@ function dropFromRows(rows) {
 const parseRows = rows => S.mode === 'drop' ? dropFromRows(rows) : itemsFromRows(rows);
 // ---------- 본사가 올린 바코드 시트 (구글 스프레드시트) ----------
 // 시트 열: COLLECTION · ITEM · BARCODE (선택: CARTONS)   — 바코드 정보만 올린다
-const BCOLS = {coll:['collection', '컬렉션'], code:['item', 'itemcode', 'code', '품목', '코드', 'category'], barcode:['barcode', '바코드', '바코드번호', 'upc'], cartons:['cartons', '카톤', '카톤수', 'ct'], upd:['updated', '갱신', '갱신일', '올린날짜'], ord:['order', 'orderno', '오더', '오더번호'], po:['po', 'pono', 'po번호']};
+const BCOLS = {coll:['collection', '컬렉션'], code:['item', 'itemcode', 'code', '품목', '코드', 'category'], barcode:['barcode', '바코드', '바코드번호', 'upc'], cartons:['cartons', '카톤', '카톤수', 'ct'], upd:['updated', '갱신', '갱신일', '올린날짜'], ord:['order', 'orderno', '오더', '오더번호'], po:['po', 'pono', 'po번호'], title:['title', '컬렉션전체이름', '컬렉션명']};
 const lab = r => r.ord ? `${r.ord} (${r.coll || '컬렉션 없음'})` : (r.coll || '(컬렉션 없음)');   // 공장은 오더번호로 본다: 오더번호 (컬렉션)
 function sheetCsvUrl(u) {
   u = String(u || '').trim(); if (!u) return '';
@@ -395,13 +470,13 @@ function dbFromRows(rows) {
   if (idx.code === undefined || idx.barcode === undefined) return [];
   const g = (r, k) => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
   return rows.slice(1)
-    .filter(r => g(r, 'code')).map(r => ({coll:g(r, 'coll'), code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:+g(r, 'cartons').replace(/,/g, '') || 0, upd:g(r, 'upd'), ord:g(r, 'ord'), po:g(r, 'po')}));
+    .filter(r => g(r, 'code')).map(r => ({coll:g(r, 'coll'), code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:+g(r, 'cartons').replace(/,/g, '') || 0, upd:g(r, 'upd'), ord:g(r, 'ord'), po:g(r, 'po'), title:g(r, 'title')}));
 }
 function startColl(names) {
   names = [].concat(names);
   const rows = S.db.rows.filter(r => names.includes(lab(r)));
-  S.dbColl = names[0]; S.srcLabel = names.map(n => n.replace(/ \(.*\)$/, '')).join(' + '); S.fromPack = false; S.pdfUrl = '';
-  S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:r.po || '', coll:'', qty:'', start:0, fromSheet:true, ord:r.ord, multiOrd:names.length > 1}));
+  S.pdrop = false; S.dbColl = names[0]; S.srcLabel = names.map(n => n.replace(/ \(.*\)$/, '')).join(' + '); S.fromPack = false; S.pdfUrl = '';
+  S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:r.po || '', coll:S.brand === 'andover' ? (r.coll || '') : '', title:r.title || '', qty:'', start:0, fromSheet:true, ord:r.ord, multiOrd:names.length > 1}));
   S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.msg = ''; S.multi = false; S.multiSel = [];
   S.po = rows.find(r => r.po)?.po || S.po;
   if (S.brand === 'andover' && rows[0] && rows[0].coll) S.coll = rows[0].coll;
@@ -454,7 +529,7 @@ async function downloadList() {
 let HO_URL = null;
 (function () { const m = /^#h=(.+)$/.exec(location.hash || ''); if (!m) return;
   try { const o = JSON.parse(decodeURIComponent(m[1]));
-    if (o && o.v === 1 && Array.isArray(o.i)) { HO_URL = {v:1, t:o.t, buyer:o.b, label:o.l, po:o.p, items:o.i.map(([code, packs]) => ({code, packs:packs.map(([ct, ea]) => ({ct, ea}))}))};
+    if (o && o.v === 1 && Array.isArray(o.i)) { HO_URL = {v:1, t:o.t, buyer:o.b, label:o.l, po:o.p, drop:!!o.d, cons:o.c || '', items:o.i.map(([code, packs, order, po, name]) => ({code, order:order || '', po:po || '', name:name || '', packs:packs.map(([ct, ea]) => ({ct, ea}))}))};
       try { localStorage.setItem('cm_handoff', JSON.stringify(HO_URL)); } catch (_) {} } } catch (_) {}
   try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {} })();
 function readHandoff() { if (HO_URL) return HO_URL; try { const h = JSON.parse(localStorage.getItem('cm_handoff') || 'null'); return h && h.v === 1 && Array.isArray(h.items) ? h : null; } catch (_) { return null; } }
@@ -466,8 +541,9 @@ function handoffInfo() {
 function takeHandoff() {
   const h = readHandoff(); if (!h || !h.items.length) return false;
   S.mode = 'main'; S.brand = h.buyer === 'andover' ? 'andover' : 'riley'; S.start0 = BRANDS[S.brand].start0; S.blankNo = false; S.pdfUrl = '';
+  S.pdrop = !!h.drop; S.cons = h.cons || '';
   S.po = h.po || ''; if (S.brand === 'andover') S.coll = h.coll || S.coll;
-  S.items = h.items.map(x => ({code:x.code, barcode:'', cartons:0, po:'', coll:'', qty:'', start:0, fromPack:true}));
+  S.items = h.items.map(x => ({code:x.code, barcode:'', cartons:0, po:x.po || '', coll:x.name || '', ord:x.order || '', qty:'', start:0, fromPack:true}));
   S.mix = {}; h.items.forEach((x, idx) => x.packs.forEach(p => { (S.mix[p.ct] = S.mix[p.ct] || []).push({idx, ea:p.ea ? String(p.ea) : ''}); }));
   S.fromPack = true; S.srcLabel = '패킹앱 작업'; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.msg = '';
   const n = applyBarcodes(); S.dbMsg = n ? `시트에서 바코드 ${n}개를 채웠습니다` : '';
@@ -481,8 +557,9 @@ function applyBarcodes() {
   S.items.forEach(it => {
     if (it.barcode) return;
     const hits = S.db.rows.filter(r => r.code === it.code);
-    const hit = (S.dbColl && hits.find(r => lab(r) === S.dbColl)) || hits[0];
-    if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; if (S.brand === 'andover' && !S.coll && hit.coll) S.coll = hit.coll; if (!S.po && hit.po) S.po = hit.po; }
+    const o1 = String(it.ord || '').toUpperCase().split(/[\s,]+/)[0];
+    const hit = (o1 && hits.find(r => String(r.ord || '').toUpperCase() === o1)) || (S.dbColl && hits.find(r => lab(r) === S.dbColl)) || hits[0];
+    if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; if (S.brand === 'andover' && hit.coll) { if (!it.coll) it.coll = hit.coll; if (hit.title) it.title = hit.title; if (!S.coll) S.coll = hit.coll; } if (!S.po && hit.po) S.po = hit.po; }
   });
   return n;
 }
@@ -518,12 +595,12 @@ function numbering() {
   });
   return {cartons, byNo:new Map(cartons.map(c => [c.no, c])), owner, problems:problems.slice(0, 4), last:Math.max(0, ...cartons.map(c => c.no))};
 }
-const entriesOf = c => c.parts.map(p => ({no:c.no, item:S.items[p.idx], idx:p.idx, ea:p.ea}));
+const entriesOf = c => S.pdrop ? [{no:c.no, pd:true, cons:S.cons, parts:c.parts.map(p => ({item:S.items[p.idx], ea:p.ea}))}] : c.parts.map(p => ({no:c.no, item:S.items[p.idx], idx:p.idx, ea:p.ea}));
 const keyOf = () => 'cm_done|' + S.mode + '|' + S.brand + '|' + S.po + '|' + S.items.map(i => i.code + ':' + i.cartons).join(',');
 const doneSet = () => { try { return new Set(JSON.parse(localStorage.getItem(keyOf()) || '[]')); } catch (_) { return new Set(); } };
 const saveDone = set => localStorage.setItem(keyOf(), JSON.stringify([...set]));
 const chosen = N => N.cartons.filter(c => S.sel.has(c.no));
-const labelCount = list => list.reduce((n, c) => n + c.parts.length, 0) * BRANDS[S.brand].copies;
+const labelCount = list => list.reduce((n, c) => n + (S.pdrop ? 1 : c.parts.length), 0) * BRANDS[S.brand].copies;
 
 // ---------- 화면 ----------
 function render() {
@@ -533,7 +610,7 @@ function render() {
   let h = '';
   if (S.test) h += `<div class="card" style="border:2px solid #e8590c;background:#fff8f0"><div style="font-weight:800;font-size:19px;margin-bottom:6px">🧪 Zebra 출력 시험 (샘플 값)</div><div style="font-size:15px;line-height:1.65">회사 데이터가 아닌 샘플 라벨입니다. <b>${BRANDS[S.test].name}</b> ${BRANDS[S.test].w}×${BRANDS[S.test].h}mm · 카톤당 <b>${BRANDS[S.test].copies}장</b>.<br>① Zebra Print 앱에서 프린터 추가 → 용지 크기 <b>${BRANDS[S.test].w}×${BRANDS[S.test].h}mm</b>, 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>, 매수 <b>1</b><br>② 아래에서 <b>PDF 저장 → 공유 → Zebra Print</b> 또는 <b>인쇄하기</b><br>③ 확인: 장수 <b>${BRANDS[S.test].copies}장</b> · 방향/위치 · 글자 잘림 · 바코드 스캔</div><div class="actions" style="margin-top:8px"><button class="g" data-a="testsw" data-b="riley">${S.test === 'riley' ? '✔ ' : ''}라일리 샘플</button><button class="g" data-a="testsw" data-b="andover">${S.test === 'andover' ? '✔ ' : ''}앤도버 샘플</button><button class="g" data-a="testmore">3카톤 선택</button><button class="g" data-a="testexit">시험 끝내기</button></div></div>`;  // 1. 설정 (불러온 뒤에는 한 줄로 접는다)
   if (curStep() === 3) {
-    h += `<div class="card summ"><div><b>${B.name}</b> ${S.mode === 'drop' ? '드롭십' : '본선적'}${S.mode === 'main' && S.blankNo ? ' · 번호 비움' : ''} ${S.mode === 'drop' ? '' : ` · PO ${esc(S.po) || '–'}`} · ${S.items.length}${S.mode === 'drop' ? '건' : '품목'} · ${N.cartons.length}카톤</div><button class="g" style="white-space:nowrap" data-a="setup">설정 변경</button></div>`;
+    h += `<div class="card summ"><div><b>${B.name}</b> ${S.mode === 'drop' ? '드롭십' : S.pdrop ? '프리컷 드롭십' + (S.cons ? ' · ' + esc(S.cons) : '') : '본선적'}${S.mode === 'main' && S.blankNo ? ' · 번호 비움' : ''} ${S.mode === 'drop' ? '' : ` · PO ${esc(S.po) || '–'}`} · ${S.items.length}${S.mode === 'drop' ? '건' : '품목'} · ${N.cartons.length}카톤</div><button class="g" style="white-space:nowrap" data-a="setup">설정 변경</button></div>`;
   } else {
     const ho = handoffInfo();
     if (ho) h += `<div class="card" style="border:2px solid #1d6b3a"><div style="font-weight:800;margin-bottom:4px">📦 패킹앱에서 보낸 작업</div><div style="font-size:15px;margin-bottom:8px">${esc(ho.label)} · PO ${esc(ho.po) || '–'} · ${ho.items}품목 · ${ho.cartons}카톤 · ${esc(ho.when)}<br><small style="color:#555">패킹앱에서 정한 카톤 번호와 수량 그대로 가져옵니다. 같은 번호에 여러 품목이면 믹스로 처리됩니다.</small></div><button class="p" data-a="handoff" style="width:100%">이 작업으로 라벨 만들기</button></div>`;
@@ -573,6 +650,7 @@ function render() {
       h += `<div class="card summ"><div>${S.srcLabel && S.mode === 'main' ? `<small style="color:#667">선택한 컬렉션</small><br><b>${esc(S.srcLabel)}</b> · 품목 ${S.items.length}개` : `불러온 <b>${S.items.length}</b>${S.mode === 'drop' ? '건' : '품목'}`}</div><button class="g" style="white-space:nowrap" data-a="resetitems">다시 고르기</button></div>`;
       if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
       h += `<div class="card"><h2><i>2</i>${S.mode === 'main' ? 'PO 번호와 카톤 수를 넣으세요' : 'PO 번호를 확인하세요'}</h2>
+        ${S.pdrop ? `<label class="sm">받는 곳 (라벨 맨 위 이름 — 예: 2GZ, JN HARPER, MAKOWER)</label><input type="text" data-f="cons" value="${esc(S.cons)}" placeholder="받는 곳">` : ''}
         <div class="row2"><div><label class="sm">PO NO</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
         ${S.brand === 'andover' ? `<div><label class="sm">COLLECTION</label><input type="text" data-f="coll" value="${esc(S.coll)}" placeholder="컬렉션 이름"></div>` : ''}</div>
         ${S.mode === 'main' ? `${(() => { const m = S.items.filter(it => !it.barcode); return m.length ? `<div class="warn" style="margin-top:10px">⚠ <b>바코드가 없는 품목 ${m.length}개</b>: ${m.map(x => esc(x.code)).join(', ')}<br>바코드를 알면 아래 해당 품목의 칸에 숫자를 넣으세요. 모르면 그대로 두면 <b>바코드 없이 번호·내용만</b> 출력됩니다.</div>` : ''; })()}<label class="sm">품목별 카톤 수 (몇 박스인지)</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow" ${!it.barcode ? 'style="flex-wrap:wrap;background:#fff8f0"' : ''}><span>${it.multiOrd && it.ord ? `<small style="color:#667">${esc(it.ord)}</small> ` : ''}${esc(it.code)}${!it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span><input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤">${!it.barcode ? `<input type="text" inputmode="numeric" data-f="bc" data-i="${i}" value="" placeholder="바코드 숫자 (모르면 비워 둠)" style="width:100%;font-size:17px;height:46px;flex-basis:100%">` : ''}</div>`).join('')}</div>` : ''}
@@ -673,7 +751,7 @@ function load(items) {
     const cs = [...new Set(items.map(i => i.coll).filter(Boolean))];
     if (cs.length > 1) { S.allItems = items; S.pickColls = cs; S.items = []; S.mix = {}; S.sel = new Set(); S.msg = `파일에 컬렉션이 ${cs.length}개 있습니다. 하나를 고르세요`; render(); return; }
   }
-  S.fromPack = false; S.srcLabel = ''; S.items = items; S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.pdfUrl = '';
+  S.pdrop = false; S.fromPack = false; S.srcLabel = ''; S.items = items; S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.pdfUrl = '';
   S.msg = items.length ? '' : '품목을 읽지 못했습니다. 열 이름(ITEM, BARCODE, CARTONS)을 확인하세요.';
   if (items.length) { S.po = S.po || items.find(i => i.po)?.po || ''; S.coll = S.coll || items.find(i => i.coll)?.coll || ''; if (S.mode === 'main') { const n = applyBarcodes(); if (n) S.dbMsg = `시트에서 바코드 ${n}개를 채웠습니다`; } }
   render();
@@ -684,7 +762,7 @@ const curStep = () => (!S.items.length || (S.atHome && S.homeRef === S.items)) ?
 const SESS = 'cm_session';
 function sessData() {
   return {v:1, t:Date.now(), step:curStep(), brand:S.brand, mode:S.mode, items:S.items.map(i => Object.assign({}, i)), mix:S.mix, sel:[...S.sel], po:S.po, coll:S.coll, start0:S.start0, hundred:S.hundred,
-    blankNo:S.blankNo, noBc:S.noBc, setupOpen:S.setupOpen, atHome:!!(S.atHome && S.homeRef === S.items), srcLabel:S.srcLabel, dbColl:S.dbColl, fromPack:!!S.fromPack, style:S.style};
+    blankNo:S.blankNo, noBc:S.noBc, pdrop:!!S.pdrop, cons:S.cons || '', setupOpen:S.setupOpen, atHome:!!(S.atHome && S.homeRef === S.items), srcLabel:S.srcLabel, dbColl:S.dbColl, fromPack:!!S.fromPack, style:S.style};
 }
 function saveSession() {
   if (S.resume || S.test) return;                                   // 이어할지 정하기 전·시험 모드에서는 저장 안 함
@@ -696,7 +774,7 @@ function readSession() {
 }
 function restoreSession(r) {
   S.brand = r.brand; S.mode = r.mode; S.items = r.items; S.mix = r.mix || {}; S.sel = new Set(r.sel || []); S.po = r.po || ''; S.coll = r.coll || ''; S.start0 = r.start0; S.hundred = r.hundred !== false;
-  S.blankNo = !!r.blankNo; S.noBc = !!r.noBc; S.setupOpen = r.setupOpen !== false; S.srcLabel = r.srcLabel || ''; S.dbColl = r.dbColl || ''; S.fromPack = !!r.fromPack; S.style = r.style || 'A';
+  S.blankNo = !!r.blankNo; S.noBc = !!r.noBc; S.pdrop = !!r.pdrop; S.cons = r.cons || ''; S.setupOpen = r.setupOpen !== false; S.srcLabel = r.srcLabel || ''; S.dbColl = r.dbColl || ''; S.fromPack = !!r.fromPack; S.style = r.style || 'A';
   S.atHome = !!r.atHome; S.homeRef = S.items; S.pdfUrl = ''; S.sheet = null; S.blank = null; S.range = false; S.anchor = 0; S.msg = '';
   try { localStorage.setItem('cm_brand', S.brand); localStorage.setItem('cm_mode', S.mode); } catch (_) {}
   S.resume = null; if (S.db) applyBarcodes();
@@ -705,7 +783,7 @@ function resumeHtml(r) {
   const d = new Date(r.t), when = `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
   const n = r.fromPack ? Object.keys(r.mix || {}).length : r.items.reduce((a, i) => a + (+i.cartons || 0), 0), stepName = ['', '① 컬렉션 고르기', '② 카톤 수 넣기', '③ 번호표 · 인쇄'][r.atHome ? 1 : (r.setupOpen === false ? 3 : 2)];
   return `<div class="bsback"></div><div class="sheet"><div class="sh-h"><b>진행하던 작업이 있습니다</b></div>
-    <div style="font-size:17px;line-height:1.7;margin:6px 0 12px"><b>${BRANDS[r.brand].name}</b> ${r.mode === 'drop' ? '드롭십' : '본선적'}${r.srcLabel ? ' · ' + esc(r.srcLabel) : ''}<br>PO ${esc(r.po) || '–'} · ${r.items.length}품목${n ? ' · ' + n + '카톤' : ''}<br><small style="color:#667">마지막 저장 ${when} · ${stepName} 단계</small></div>
+    <div style="font-size:17px;line-height:1.7;margin:6px 0 12px"><b>${BRANDS[r.brand].name}</b> ${r.mode === 'drop' ? '드롭십' : r.pdrop ? '프리컷 드롭십' + (r.cons ? ' · ' + esc(r.cons) : '') : '본선적'}${r.srcLabel ? ' · ' + esc(r.srcLabel) : ''}<br>PO ${esc(r.po) || '–'} · ${r.items.length}품목${n ? ' · ' + n + '카톤' : ''}<br><small style="color:#667">마지막 저장 ${when} · ${stepName} 단계</small></div>
     <div class="actions"><button class="p" data-a="resume_yes">이어서 하기</button><button class="g" data-a="resume_no">새로 시작</button></div>
     <small style="display:block;margin-top:8px;color:#667">"이어서 하기"를 누르면 방금 하던 화면 그대로 돌아옵니다.</small></div>`;
 }
@@ -746,7 +824,7 @@ function blankHtml() {
 }
 // ---------- Zebra 출력 시험 모드: 주소 뒤에 #test=riley / #test=andover — 샘플 값(회사 데이터 아님)으로 바로 출력해 본다 ----------
 function startTest(brand) {
-  S.test = brand; S.mode = 'main'; S.brand = brand; S.start0 = BRANDS[brand].start0; S.blankNo = false; S.noBc = false; S.fromPack = false;
+  S.pdrop = false; S.test = brand; S.mode = 'main'; S.brand = brand; S.start0 = BRANDS[brand].start0; S.blankNo = false; S.noBc = false; S.fromPack = false;
   S.po = 'TEST-5000'; S.coll = brand === 'andover' ? 'SAMPLE COLLECTION BY TEST' : ''; S.srcLabel = 'Zebra 출력 시험'; S.msg = ''; S.pdfUrl = ''; S.sheet = null; S.range = false; S.anchor = 0;
   S.items = parseRows(parseCsv(DEMO[brand])); S.items.forEach(it => { it.fromSheet = true; }); S.mix = {}; S.setupOpen = false; S.atHome = false;
   try { localStorage.removeItem(keyOf()); } catch (_) {}
@@ -786,13 +864,13 @@ document.addEventListener('click', async e => {
   if (a === 'testsw') { startTest(b.dataset.b); window.scrollTo({top:0}); return render(); }
   if (a === 'testmore') { S.sel = new Set(N.cartons.slice(0, 3).map(c => c.no)); return render(); }
   if (a === 'testexit') { S.test = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.srcLabel = ''; S.po = ''; S.coll = ''; S.setupOpen = true; history.replaceState({cm:1}, '', location.pathname); return render(); }
-  if (a === 'brand') { S.brand = b.dataset.b; localStorage.setItem('cm_brand', S.brand); S.srcLabel = ''; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
+  if (a === 'brand') { S.pdrop = false; S.brand = b.dataset.b; localStorage.setItem('cm_brand', S.brand); S.srcLabel = ''; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
   if (a === 'sheetload') { S.dbMsg = '불러오는 중…'; render(); await loadSheet(); if (S.items.length) { const n = applyBarcodes(); if (n) S.dbMsg += ` · 바코드 ${n}개 채움`; } return render(); }
   if (a === 'startcoll') { if (S.multi) { const c = b.dataset.c, L = S.multiSel || (S.multiSel = []), i = L.indexOf(c); i >= 0 ? L.splice(i, 1) : L.push(c); return render(); } startColl(b.dataset.c); return render(); }
   if (a === 'multi') { S.multi = !S.multi; S.multiSel = []; return render(); }
   if (a === 'multigo') { startColl(S.multiSel); return render(); }
   if (a === 'allcolls') S.showAllColls = !S.showAllColls;
-  if (a === 'resetitems') { S.items = []; S.mix = {}; S.sel = new Set(); S.srcLabel = ''; S.msg = ''; S.pdfUrl = ''; S.fromPack = false; S.setupOpen = true; }
+  if (a === 'resetitems') { S.pdrop = false; S.items = []; S.mix = {}; S.sel = new Set(); S.srcLabel = ''; S.msg = ''; S.pdfUrl = ''; S.fromPack = false; S.setupOpen = true; }
   if (a === 'dbstart') { const rows = S.db.rows.filter(r => lab(r) === S.dbColl); S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:'', coll:'', qty:'', start:0, fromSheet:true})); S.mix = {}; S.sel = new Set(); if (S.brand === 'andover' && !S.coll && rows[0] && rows[0].coll) S.coll = rows[0].coll; S.dbMsg = `${S.dbColl}: 품목 ${rows.length}개를 채웠습니다`; }
   if (a === 'pickcoll') { const c = S.pickColls[+b.dataset.i], items = S.allItems.filter(x => x.coll === c); S.coll = c; S.msg = ''; load(items); S.setupOpen = true; return render(); }
   if (a === 'dbcsv' || a === 'sheettpl') {
@@ -804,7 +882,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'hundred') S.hundred = b.dataset.v === '1';
   if (a === 'blankno') { S.blankNo = b.dataset.v === '1'; S.pdfUrl = ''; S.toast = {text:S.blankNo ? '카톤 번호를 비워서 출력합니다 (매직으로 기입)' : '카톤 번호를 찍어서 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
-  if (a === 'mode') { S.mode = b.dataset.m; localStorage.setItem('cm_mode', S.mode); S.srcLabel = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
+  if (a === 'mode') { S.pdrop = false; S.mode = b.dataset.m; localStorage.setItem('cm_mode', S.mode); S.srcLabel = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
   if (a === 'dllist') { if (!S.dlBusy) downloadList(); return; }
   if (a === 'handoff') { if (!takeHandoff()) { S.msg = '패킹앱에서 보낸 작업을 읽지 못했습니다'; } else defaultSel(); return render(); }
   if (a === 'setup') { if (S.setupOpen && S.items.length) { S.setupOpen = false; defaultSel(); } else S.setupOpen = true; if (!S.setupOpen) window.scrollTo({top:0}); }
@@ -868,6 +946,7 @@ document.addEventListener('toggle', e => { const k = e.target?.dataset?.adv; if 
 document.addEventListener('input', e => {
   const t = e.target, f = t.dataset.f; if (!f) return; schedSave();
   if (f === 'blankn') { S.blank.n[t.dataset.i] = Math.max(0, Math.round(+t.value) || 0); const Bk = BRANDS[S.brand], lb = blankEntries().length * Bk.copies, sf = document.querySelector('.sh-f'); if (sf) { sf.querySelector('span b').textContent = lb; sf.querySelector('[data-a=blankpdf]').disabled = !lb; sf.querySelector('[data-a=blankprint]').disabled = !(lb && lb <= 400); } return; }
+  if (f === 'cons') { S.cons = t.value; return; }
   if (f === 'sheetno') { S.sheet.no = +t.value || 0; return; }
   if (f === 'shea') { S.sheet.sel[t.dataset.i] = t.value.replace(/\D/g, ''); return; }
   if (f === 'sheetUrl') { S.sheetUrl = t.value; return; }
