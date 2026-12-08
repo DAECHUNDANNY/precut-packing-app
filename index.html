@@ -94,6 +94,7 @@ label.sm{display:block;font-size:13px;color:#667;margin:8px 0 4px}
 .status button{border:2px solid #14213d;background:#fff;border-radius:10px;height:40px;padding:0 12px;font-weight:700}
 #app{padding-bottom:0}.qlist{padding-bottom:440px}
 #app:has(.bottom):not(:has(.qlist)){padding-bottom:130px}   /* 박스에 담기 화면: 하단 바에 가려 작업 설정·카톤마크 버튼까지 스크롤이 안 되던 문제 */
+#cmrow{margin:8px 10px 0}#cmrow .cmb{border:2px solid #14213d;background:#fff;color:#14213d;border-radius:12px;font-weight:800;font-size:15px}
 .bottom .cmb{border:2px solid #14213d;background:#fff;color:#14213d;border-radius:12px;height:48px;padding:0 12px;font-weight:800;font-size:15px;white-space:nowrap}
 .card.sum .plan b{font-size:16px;color:#14213d}.card.sum .plan b.over{color:#b44000}
 .bar{height:8px;background:#e7eaf1;border-radius:4px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:#12a150}
@@ -2506,7 +2507,7 @@ document.addEventListener('input', e => {
 function preview() {
   view = 'check';
   $('#sheets').innerHTML = `<div id="pbar"><button class="back" data-a="closep" aria-label="수정으로 돌아가기">← 수정</button><button class="go" data-x="save" disabled>파일 만드는 중…</button><button class="kakao" data-x="share" disabled>카톡으로 보내기</button></div>
-    <div id="steps"><b>① 박스 확인</b> → ② 파일 저장 → ③ 카톡으로 보내기</div>${inApp() ? '<div class="warn">카톡 안에서 연 화면은 바로 보내기가 안 됩니다.<div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>' : ''}<div id="review"></div>`;
+    <div id="steps"><b>① 박스 확인</b> → ② 파일 저장 → ③ 카톡으로 보내기</div>${job.buyer === 'trendfulla' ? '' : '<div class="chips" id="cmrow"><button class="cmb" data-a="cm" style="height:46px;width:100%">🏷 이어서 카톤마크 라벨 만들기 →</button></div>'}${inApp() ? '<div class="warn">카톡 안에서 연 화면은 바로 보내기가 안 됩니다.<div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>' : ''}<div id="review"></div>`;
   $('#toast').style.display='none'; pushView('preview'); document.body.classList.add('preview');
   showReview();
   prepareFiles();
