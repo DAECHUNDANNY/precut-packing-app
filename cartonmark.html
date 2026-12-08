@@ -522,7 +522,7 @@ function render() {
   const sel = chosen(N), labels = labelCount(sel), redo = sel.filter(c => done.has(c.no)).length;
   const bcBad = S.noBc || S.mode === 'drop' ? [] : S.items.filter(it => !normBarcode(it.barcode).ok);
   let h = '';
-  // 1. 설정 (불러온 뒤에는 한 줄로 접는다)
+  if (S.test) h += `<div class="card" style="border:2px solid #e8590c;background:#fff8f0"><div style="font-weight:800;font-size:19px;margin-bottom:6px">🧪 Zebra 출력 시험 (샘플 값)</div><div style="font-size:15px;line-height:1.65">회사 데이터가 아닌 샘플 라벨입니다. <b>${BRANDS[S.test].name}</b> ${BRANDS[S.test].w}×${BRANDS[S.test].h}mm · 카톤당 <b>${BRANDS[S.test].copies}장</b>.<br>① Zebra Print 앱에서 프린터 추가 → 용지 크기 <b>${BRANDS[S.test].w}×${BRANDS[S.test].h}mm</b>, 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>, 매수 <b>1</b><br>② 아래에서 <b>PDF 저장 → 공유 → Zebra Print</b> 또는 <b>인쇄하기</b><br>③ 확인: 장수 <b>${BRANDS[S.test].copies}장</b> · 방향/위치 · 글자 잘림 · 바코드 스캔</div><div class="actions" style="margin-top:8px"><button class="g" data-a="testsw" data-b="riley">${S.test === 'riley' ? '✔ ' : ''}라일리 샘플</button><button class="g" data-a="testsw" data-b="andover">${S.test === 'andover' ? '✔ ' : ''}앤도버 샘플</button><button class="g" data-a="testmore">3카톤 선택</button><button class="g" data-a="testexit">시험 끝내기</button></div></div>`;  // 1. 설정 (불러온 뒤에는 한 줄로 접는다)
   if (S.items.length && !S.setupOpen) {
     h += `<div class="card summ"><div><b>${B.name}</b> ${S.mode === 'drop' ? '드롭십' : '본선적'}${S.mode === 'main' && S.blankNo ? ' · 번호 비움' : ''} ${S.mode === 'drop' ? '' : ` · PO ${esc(S.po) || '–'}`} · ${S.items.length}${S.mode === 'drop' ? '건' : '품목'} · ${N.cartons.length}카톤</div><button class="g" style="white-space:nowrap" data-a="setup">설정 변경</button></div>`;
   } else {
@@ -665,6 +665,14 @@ function load(items) {
   if (items.length) { S.po = S.po || items.find(i => i.po)?.po || ''; S.coll = S.coll || items.find(i => i.coll)?.coll || ''; if (S.mode === 'main') { const n = applyBarcodes(); if (n) S.dbMsg = `시트에서 바코드 ${n}개를 채웠습니다`; } }
   render();
 }
+// ---------- Zebra 출력 시험 모드: 주소 뒤에 #test=riley / #test=andover — 샘플 값(회사 데이터 아님)으로 바로 출력해 본다 ----------
+function startTest(brand) {
+  S.test = brand; S.mode = 'main'; S.brand = brand; S.start0 = BRANDS[brand].start0; S.blankNo = false; S.noBc = false; S.fromPack = false;
+  S.po = 'TEST-5000'; S.coll = brand === 'andover' ? 'SAMPLE COLLECTION BY TEST' : ''; S.srcLabel = 'Zebra 출력 시험'; S.msg = ''; S.pdfUrl = ''; S.sheet = null; S.range = false; S.anchor = 0;
+  S.items = parseRows(parseCsv(DEMO[brand])); S.items.forEach(it => { it.fromSheet = true; }); S.mix = {}; S.setupOpen = false; S.atHome = false;
+  try { localStorage.removeItem(keyOf()); } catch (_) {}
+  const N = numbering(); S.sel = new Set(N.cartons.slice(0, 1).map(c => c.no));      // 처음엔 한 카톤만 선택 (라벨 낭비 방지)
+}
 function markDone(list) {
   const set = doneSet(), added = list.map(c => c.no).filter(n => !set.has(n));
   list.forEach(c => set.add(c.no)); saveDone(set);
@@ -679,6 +687,9 @@ function openSheet(no, isNew) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, N = numbering();
+  if (a === 'testsw') { startTest(b.dataset.b); window.scrollTo({top:0}); return render(); }
+  if (a === 'testmore') { S.sel = new Set(N.cartons.slice(0, 3).map(c => c.no)); return render(); }
+  if (a === 'testexit') { S.test = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.srcLabel = ''; S.po = ''; S.coll = ''; S.setupOpen = true; history.replaceState(null, '', location.pathname); return render(); }
   if (a === 'brand') { S.brand = b.dataset.b; localStorage.setItem('cm_brand', S.brand); S.srcLabel = ''; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
   if (a === 'sheetload') { S.dbMsg = '불러오는 중…'; render(); await loadSheet(); if (S.items.length) { const n = applyBarcodes(); if (n) S.dbMsg += ` · 바코드 ${n}개 채움`; } return render(); }
   if (a === 'startcoll') { if (S.multi) { const c = b.dataset.c, L = S.multiSel || (S.multiSel = []), i = L.indexOf(c); i >= 0 ? L.splice(i, 1) : L.push(c); return render(); } startColl(b.dataset.c); return render(); }
@@ -774,6 +785,7 @@ document.addEventListener('change', async e => {
   if (e.target.id !== 'file' || !e.target.files.length) return;
   try { load(await readFile(e.target.files[0])); S.setupOpen = true; render(); } catch (err) { S.msg = '파일을 읽지 못했습니다: ' + err.message; render(); }
 });
+{ const tm = /^#test=(riley|andover)$/.exec(location.hash || ''); if (tm) startTest(tm[1]); }
 render();
 if (S.sheetUrl) {
   if (!S.db) S.dbMsg = '바코드 목록을 불러오는 중…';
