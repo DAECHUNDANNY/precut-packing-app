@@ -519,7 +519,7 @@ const labelCount = list => list.reduce((n, c) => n + c.parts.length, 0) * BRANDS
 // ---------- 화면 ----------
 function render() {
   const B = BRANDS[S.brand], N = numbering(), done = doneSet();
-  const sel = chosen(N), labels = labelCount(sel), redo = sel.filter(c => done.has(c.no)).length;
+  const sel = chosen(N), allSel = N.cartons.length > 0 && N.cartons.every(c => S.sel.has(c.no)), labels = labelCount(sel), redo = sel.filter(c => done.has(c.no)).length;
   const bcBad = S.noBc || S.mode === 'drop' ? [] : S.items.filter(it => !normBarcode(it.barcode).ok);
   let h = '';
   if (S.test) h += `<div class="card" style="border:2px solid #e8590c;background:#fff8f0"><div style="font-weight:800;font-size:19px;margin-bottom:6px">🧪 Zebra 출력 시험 (샘플 값)</div><div style="font-size:15px;line-height:1.65">회사 데이터가 아닌 샘플 라벨입니다. <b>${BRANDS[S.test].name}</b> ${BRANDS[S.test].w}×${BRANDS[S.test].h}mm · 카톤당 <b>${BRANDS[S.test].copies}장</b>.<br>① Zebra Print 앱에서 프린터 추가 → 용지 크기 <b>${BRANDS[S.test].w}×${BRANDS[S.test].h}mm</b>, 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>, 매수 <b>1</b><br>② 아래에서 <b>PDF 저장 → 공유 → Zebra Print</b> 또는 <b>인쇄하기</b><br>③ 확인: 장수 <b>${BRANDS[S.test].copies}장</b> · 방향/위치 · 글자 잘림 · 바코드 스캔</div><div class="actions" style="margin-top:8px"><button class="g" data-a="testsw" data-b="riley">${S.test === 'riley' ? '✔ ' : ''}라일리 샘플</button><button class="g" data-a="testsw" data-b="andover">${S.test === 'andover' ? '✔ ' : ''}앤도버 샘플</button><button class="g" data-a="testmore">3카톤 선택</button><button class="g" data-a="testexit">시험 끝내기</button></div></div>`;  // 1. 설정 (불러온 뒤에는 한 줄로 접는다)
@@ -580,7 +580,7 @@ function render() {
     const cut = S.items.filter(it => labelOps(S.brand, {no:N.last || 1, item:it, ea:''}).trunc);
     if (cut.length) h += `<div class="warn">글자가 너무 길어 일부가 ...로 줄여 찍힙니다: ${cut.map(x => esc(x.code)).join(', ')}</div>`;
     // 2. 번호표
-    h += `<div class="card"><div class="tools"><button data-a="all">전부 선택</button><button data-a="todo">안 뽑은 것만</button><button data-a="none">선택 해제</button><button data-a="range" class="${S.range ? 'on' : ''}">구간 선택</button>${S.mode === 'drop' ? '' : `<button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
+    h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button><button data-a="range" class="${S.range ? 'on' : ''}">구간 선택</button>${S.mode === 'drop' ? '' : `<button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
       ${S.mode === 'drop' ? '' : (S.blankNo || S.noBc ? `<div class="hintbar">${S.blankNo ? '카톤 번호는 비워서 출력' : ''}${S.blankNo && S.noBc ? ' · ' : ''}${S.noBc ? '바코드는 빼고 출력' : ''} (바꾸려면 위의 [설정 변경] → 인쇄 옵션)</div>` : '')}
       ${S.range ? `<div class="hintbar">${S.anchor ? `#${S.anchor} 부터 — 끝 번호를 누르세요` : '시작 번호를 누르세요 → 끝 번호를 누르면 사이가 모두 선택됩니다'}</div>` : (S.mode === 'drop' ? '<div class="legend">드롭십: 카톤 번호는 라벨에 찍지 않습니다 (아래 번호는 구분용)</div>' : '<div class="legend"><span class="sw"></span>선택됨 <span class="sw d"></span>이미 출력(✓) <span class="sw m"></span>믹스(한 박스 여러 품목)</div>')}`;
     S.items.forEach((it, i) => {
@@ -723,7 +723,7 @@ document.addEventListener('click', async e => {
       else { const lo = Math.min(S.anchor, no), hi = Math.max(S.anchor, no); N.cartons.filter(c => c.no >= lo && c.no <= hi).forEach(c => S.sel.add(c.no)); S.anchor = 0; S.range = false; }
     } else if (S.sel.has(no)) S.sel.delete(no); else S.sel.add(no);
   }
-  if (a === 'all') S.sel = new Set(N.cartons.map(c => c.no));
+  if (a === 'all') { const every = N.cartons.length > 0 && N.cartons.every(c => S.sel.has(c.no)); S.sel = every ? new Set() : new Set(N.cartons.map(c => c.no)); S.range = false; S.anchor = 0; }
   if (a === 'todo') { const d = doneSet(); S.sel = new Set(N.cartons.filter(c => !d.has(c.no)).map(c => c.no)); }
   if (a === 'none') { S.sel = new Set(); S.range = false; S.anchor = 0; }
   if (a === 'range') { S.range = !S.range; S.anchor = 0; }
