@@ -77,7 +77,7 @@
       tags(si, 't').filter(t => t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join('')) : [];
     const sheets = tags(wb, 'sheet').map(s => ({ name: s.getAttribute('name'), path: rels[s.getAttribute('r:id')] }));
     // 시트 이름의 날짜(26.12.04)로 최신순
-    const key = n => (n.match(/\d+/g) || []).slice(0, 3).map(x => x.padStart(2, '0')).join('');
+    const key = n => { const d = (n.match(/\d+/g) || []).slice(0, 3); if (d[0] && d[0].length === 4) d[0] = d[0].slice(2); return d.map(x => x.padStart(2, '0')).join(''); };
     sheets.sort((a, b) => key(b.name).localeCompare(key(a.name)));
 
     async function rows(sheet) {

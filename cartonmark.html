@@ -55,6 +55,14 @@ details.card.more{padding:6px 14px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
 .gno{position:relative;min-height:60px;border:2px solid #cdd3df;border-radius:10px;background:#fff;font-size:20px;font-weight:800;color:#14213d;font-variant-numeric:tabular-nums}
 .gno.done{background:#e2f3e8;border-color:#bfe0c8;color:#4a7a5a}.gno.sel{background:#14213d;border-color:#14213d;color:#fff}.gno.mix{border-color:#e8590c}
+.run{display:flex;align-items:center;gap:8px;border:2px solid #cdd3df;border-radius:12px;background:#fff;margin:6px 0;min-height:66px;padding:6px 8px}
+.run.all{background:#e8eefb;border-color:#14213d}.run.part{border-color:#e8590c;background:#fff8f0}
+.rt{flex:none;width:52px;height:52px;border-radius:10px;border:2px solid #14213d;background:#fff;font-size:26px;font-weight:900;color:#14213d;line-height:1}.run.all .rt{background:#14213d;color:#fff}.run.part .rt{background:#fff1e6;color:#e8590c;border-color:#e8590c}
+.rm{flex:1;min-width:0;cursor:pointer}.rm b{display:block;font-size:21px;font-variant-numeric:tabular-nums}.rm small{color:#667;font-size:14px}
+.rp{flex:none;height:52px;padding:0 12px;font-size:15px}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px;max-height:36vh;overflow:auto;margin:8px 0;padding:2px}
+.erow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eef0f4}.erow .en{flex:1;min-width:0}.erow .en b{font-size:18px}.erow .en small{display:block;color:#667}.erow input{width:116px;height:50px;font-size:20px;text-align:center}
+.edbar{background:#fff1e6;border:2px solid #f3c9a8;border-radius:10px;padding:8px 12px;font-size:15px;margin:6px 0}
 .gno .ck{position:absolute;top:1px;right:4px;font-size:11px;font-style:normal;color:#12a150}.gno.sel .ck{color:#9ee0b3}
 .gno .mk{position:absolute;bottom:1px;left:0;right:0;font-size:10px;font-style:normal;color:#e8590c;font-weight:700}.gno.sel .mk{color:#ffb98a}
 .prevbox{margin-top:12px}.prevbox summary{font-weight:700;font-size:14px;padding:6px 0}
@@ -621,7 +629,8 @@ function numbering() {
   return {cartons, byNo:new Map(cartons.map(c => [c.no, c])), owner, problems:problems.slice(0, 4), last:Math.max(0, ...cartons.map(c => c.no))};
 }
 const entriesOf = c => S.pdrop ? [{no:c.no, pd:true, cons:S.cons, parts:c.parts.map(p => ({item:S.items[p.idx], ea:p.ea}))}] : c.parts.map(p => ({no:c.no, item:S.items[p.idx], idx:p.idx, ea:p.ea}));
-const keyOf = () => 'cm_done|' + S.mode + '|' + S.brand + '|' + S.po + '|' + S.items.map(i => i.code + ':' + i.cartons).join(',');
+const isEd = () => !!S.edited && S.keyFixFor === S.items;
+const keyOf = () => (isEd() ? S.keyFix : '') || 'cm_done|' + S.mode + '|' + S.brand + '|' + (S.jobKey ? 'job:' + S.jobKey : S.po + '|' + S.items.map(i => i.code + ':' + i.cartons).join(','));
 const doneSet = () => { try { return new Set(JSON.parse(localStorage.getItem(keyOf()) || '[]')); } catch (_) { return new Set(); } };
 const saveDone = set => localStorage.setItem(keyOf(), JSON.stringify([...set]));
 const chosen = N => N.cartons.filter(c => S.sel.has(c.no));
@@ -693,17 +702,15 @@ function render() {
     const cut = S.items.filter(it => labelOps(S.brand, {no:N.last || 1, item:it, ea:''}).trunc);
     if (cut.length) h += `<div class="warn">글자가 너무 길어 일부가 ...로 줄여 찍힙니다: ${cut.map(x => esc(x.code)).join(', ')}</div>`;
     // 2. 번호표
-    h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button><button data-a="range" class="${S.range ? 'on' : ''}">구간 선택</button>${S.mode === 'drop' ? '' : `<button data-a="blankopen">✍ 수기용 빈 라벨</button><button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
+    h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button>${S.mode === 'drop' ? '' : '<button data-a="editopen">✏ 번호 고치기</button>'}${S.mode === 'drop' ? '' : `<button data-a="blankopen">✍ 수기용 빈 라벨</button><button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
+      <div class="row2" style="margin:6px 0"><div style="flex:3"><input type="text" data-f="selq" value="${esc(S.selq || '')}" placeholder="번호로 선택 — 예: 5001-5020, 5150"></div><div><button class="g" style="width:100%;height:52px" data-a="selapply">선택</button></div></div>
+      ${isEd() ? '<div class="edbar">✏ 번호를 직접 고쳤습니다 — 패킹리스트와 달라졌는지 한 번 더 확인하세요.</div>' : ''}
       ${S.mode === 'drop' ? '' : (S.blankNo || S.noBc ? `<div class="hintbar">${S.blankNo ? '카톤 번호는 비워서 출력' : ''}${S.blankNo && S.noBc ? ' · ' : ''}${S.noBc ? '바코드는 빼고 출력' : ''} (바꾸려면 위의 [설정 변경] → 인쇄 옵션)</div>` : '')}
       ${S.range ? `<div class="hintbar">${S.anchor ? `#${S.anchor} 부터 — 끝 번호를 누르세요` : '시작 번호를 누르세요 → 끝 번호를 누르면 사이가 모두 선택됩니다'}</div>` : (S.mode === 'drop' ? '<div class="legend">드롭십: 카톤 번호는 라벨에 찍지 않습니다 (아래 번호는 구분용)</div>' : '<div class="legend"><span class="sw"></span>선택됨 <span class="sw d"></span>이미 출력(✓) <span class="sw m"></span>믹스(한 박스 여러 품목)</div>')}`;
-    S.items.forEach((it, i) => {
-      const cs = N.cartons.filter(c => N.owner.get(c.no) === i);
-      if (!cs.length) return;
-      const nd = cs.filter(c => done.has(c.no)).length;
-      h += `<div class="ihead"><b>${esc(it.code)}</b><span>#${it._s}~${it._e} · ${cs.length}카톤${nd ? ` · 출력 ${nd}` : ''}</span></div><div class="grid">${cs.map(chip(done)).join('')}</div>`;
+    groupRuns(N).forEach(g => {
+      const it = S.items[g.idx], nd = g.runs.reduce((n, r) => n + r.cs.filter(c => done.has(c.no)).length, 0);
+      h += `<div class="ihead"><b>${esc(it ? it.code : '추가 카톤')}</b><span>${g.count}카톤${nd ? ` · 출력 ${nd}` : ''}</span></div>` + g.runs.map(r => runHtml(r, done)).join('');
     });
-    const ex = N.cartons.filter(c => c.extra);
-    if (ex.length) h += `<div class="ihead"><b>${S.fromPack ? '패킹앱 카톤' : '추가 카톤'}</b><span>${S.fromPack ? '같은 번호는 믹스' : '믹스'}</span></div><div class="grid">${ex.map(chip(done)).join('')}</div>`;
     const first = sel[0] || N.cartons[0];
     if (first) h += `<details class="prevbox"><summary>라벨 모양 보기 (#${first.no})</summary><div class="prev">${svgOf(S.brand, entriesOf(first)[0], 4)}<div class="cap">${B.w}×${B.h}mm · 한 카톤에 ${B.copies}장${first.mix ? ' · 품목별로 ' + first.parts.length + '종' : ''}</div></div></details>`;
     h += `</div><div style="height:90px"></div>`;
@@ -717,6 +724,8 @@ function render() {
   // 믹스 시트
   if (S.sheet) h += sheetHtml(N);
   if (S.blank && !S.pdfUrl) h += blankHtml();
+  if (S.pick && !S.pdfUrl) h += pickHtml(N);
+  if (S.edit && !S.pdfUrl) h += editHtml(N);
   if (S.resume) h += resumeHtml(S.resume);
   if (S.pdfUrl) h += `<div class="bsback" data-a="pdfclose"></div><div class="sheet"><div class="sh-h"><b>PDF 가 만들어졌습니다</b><button class="g" data-a="pdfclose">닫기</button></div>
       <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>
@@ -729,6 +738,63 @@ function render() {
   if (keep) { const el = document.querySelector(`[data-f="${keep}"]`); if (el) { el.focus(); try { el.setSelectionRange(el.value.length, el.value.length); } catch (_) {} } }
 }
 const chip = done => c => `<button class="gno ${S.sel.has(c.no) ? 'sel' : ''} ${done.has(c.no) ? 'done' : ''} ${c.mix ? 'mix' : ''}" data-a="tog" data-no="${c.no}">${c.no}${done.has(c.no) ? '<i class="ck">✓</i>' : ''}${c.mix ? `<i class="mk">${c.parts.length}종</i>` : ''}</button>`;
+
+
+// ---------- 연속 카톤은 한 줄(5001 ~ 5100)로 묶어 보여준다 / 일부만 고르기 / 번호 고치기 ----------
+function groupRuns(N) {
+  const groups = new Map();
+  N.cartons.forEach(c => { const own = N.owner.get(c.no), idx = own !== undefined ? own : (c.parts[0] ? c.parts[0].idx : -1); if (!groups.has(idx)) groups.set(idx, []); groups.get(idx).push(c); });
+  return [...groups.entries()].sort((a, b) => a[1][0].no - b[1][0].no).map(([idx, cs]) => {
+    cs.sort((a, b) => a.no - b.no); const runs = []; let cur = null;
+    cs.forEach(c => { if (cur && c.no === cur.e + 1) { cur.e = c.no; cur.cs.push(c); } else { cur = {s:c.no, e:c.no, cs:[c]}; runs.push(cur); } });
+    return {idx, runs, count:cs.length};
+  });
+}
+function runHtml(r, done) {
+  const n = r.cs.length, ns = r.cs.filter(c => S.sel.has(c.no)).length, nd = r.cs.filter(c => done.has(c.no)).length, nm = r.cs.filter(c => c.mix).length, st = ns === n ? 'all' : ns ? 'part' : '';
+  const label = n === 1 ? String(r.s) : `${r.s} ~ ${r.e}`, sub = [`${n}카톤`, ns && ns < n ? `${ns}개 선택` : '', nd ? `${nd}개 출력함 ✓` : '', nm ? `믹스 ${nm}` : ''].filter(Boolean).join(' · ');
+  return `<div class="run ${st}"><button class="rt" data-a="runtog" data-s="${r.s}" data-e="${r.e}" aria-label="${label} 선택">${st === 'all' ? '✓' : st === 'part' ? '–' : ''}</button><div class="rm" data-a="runtog" data-s="${r.s}" data-e="${r.e}"><b>${label}</b><small>${sub}</small></div>${n > 1 ? `<button class="g rp" data-a="runpick" data-s="${r.s}" data-e="${r.e}">일부만 고르기</button>` : ''}</div>`;
+}
+function parseNums(text, N) {                                   // "5001-5020, 5050 5101" → 존재하는 카톤 번호들
+  const have = new Set(N.cartons.map(c => c.no)), out = new Set();
+  String(text || '').split(/[,\s;]+/).filter(Boolean).forEach(tok => {
+    const m = /^(\d+)\s*[-~]\s*(\d+)$/.exec(tok);
+    if (m) { let a = +m[1], b = +m[2]; if (a > b) [a, b] = [b, a]; for (let x = a; x <= b && x - a < 5000; x++) if (have.has(x)) out.add(x); }
+    else if (/^\d+$/.test(tok) && have.has(+tok)) out.add(+tok);
+  });
+  return out;
+}
+function pickHtml(N) {
+  const p = S.pick, cs = N.cartons.filter(c => c.no >= p.s && c.no <= p.e), done = doneSet(), ns = cs.filter(c => S.sel.has(c.no)).length;
+  return `<div class="bsback" data-a="pickclose"></div><div class="sheet"><div class="sh-h"><b>${p.s} ~ ${p.e} (${cs.length}카톤) 중 출력할 번호</b><button class="g" data-a="pickclose">닫기</button></div>
+    <label class="sm">번호로 고르기 — 예: 5001-5020, 5050 (적은 번호만 선택됩니다)</label>
+    <div class="row2"><div style="flex:3"><input type="text" inputmode="text" data-f="pickq" value="${esc(S.pickq || '')}" placeholder="${p.s}-${Math.min(p.e, p.s + 19)}"></div><div><button class="p" style="width:100%;height:52px" data-a="pickapply">선택</button></div></div>
+    <div class="actions" style="margin-top:6px"><button class="g" data-a="pickall">이 구간 전부</button><button class="g" data-a="picknone">전부 해제</button><button class="g" data-a="picktodo">안 뽑은 것만</button></div>
+    <div class="pgrid">${cs.map(chip(done)).join('')}</div>
+    <div class="sh-f"><span>선택 <b>${ns}</b> / ${cs.length}</span><button class="p" data-a="pickclose">완료</button></div></div>`;
+}
+function editHtml(N) {
+  const GR = groupRuns(N), v = S.edit.vals;
+  return `<div class="bsback" data-a="editclose"></div><div class="sheet"><div class="sh-h"><b>✏ 카톤 번호 고치기</b><button class="g" data-a="editclose">닫기</button></div>
+    <div style="font-size:15px;line-height:1.6;margin:2px 0 8px">출력하기 전에 번호가 맞는지 보고, 틀린 구간은 <b>새 시작 번호</b>를 넣으세요. 구간 전체가 그 번호부터 차례로 바뀝니다. 이미 있는 번호가 되면 <b>믹스(한 박스 여러 품목)</b>로 합쳐집니다.</div>
+    <div class="ctbl" style="max-height:46vh">${GR.map(g => `<div style="padding:6px 10px;background:#f4f6fa;font-weight:800">${esc(S.items[g.idx] ? S.items[g.idx].code : '추가 카톤')}</div>` + g.runs.map(r => `<div class="erow"><div class="en"><b>${r.s === r.e ? r.s : r.s + ' ~ ' + r.e}</b><small>${r.cs.length}카톤${r.cs.some(c => c.mix) ? ' · 믹스 포함' : ''}</small></div><span style="color:#667">→</span><input type="number" inputmode="numeric" data-f="renum" data-s="${r.s}" data-e="${r.e}" value="${v[r.s] ?? r.s}"></div>`).join('')).join('')}</div>
+    <div class="sh-f" style="margin-top:10px"><span>바꾼 구간 <b>${Object.keys(v).filter(k => +v[k] && +v[k] !== +k).length}</b>개</span><button class="p" data-a="editapply">번호 바꾸기</button></div></div>`;
+}
+function materialize() {                       // 모든 카톤을 번호별 목록(S.mix)으로 풀어 번호를 자유롭게 바꿀 수 있게 한다
+  if (isEd()) return;
+  S.keyFix = keyOf(); S.keyFixFor = S.items;
+  const N = numbering(), mix = {};
+  N.cartons.forEach(c => { mix[c.no] = c.parts.map(p => ({idx:p.idx, ea:p.ea || ''})); });
+  S.mix = mix; S.items.forEach(it => { it.cartons = 0; it.start = 0; }); S.edited = true; S.keyFixFor = S.items;
+}
+function renumber(map) {
+  materialize();
+  const nm = {};
+  Object.entries(S.mix).forEach(([old, parts]) => { const n = map[old] ?? +old; (nm[n] = nm[n] || []).push(...parts); });
+  S.mix = nm;
+  S.sel = new Set([...S.sel].map(n => map[n] ?? n));
+  const d = doneSet(); saveDone(new Set([...d].map(n => map[n] ?? n)));
+}
 
 function sheetHtml(N) {
   const sh = S.sheet, B = BRANDS[S.brand], own = N.owner.get(sh.no);
@@ -817,6 +883,8 @@ function onBack() {
   if (S.resume) return;
   if (S.pdfUrl) { URL.revokeObjectURL(S.pdfUrl); S.pdfUrl = ''; return render(); }
   if (S.blank) { S.blank = null; return render(); }
+  if (S.pick) { S.pick = null; return render(); }
+  if (S.edit) { S.edit = null; return render(); }
   if (S.sheet) { S.sheet = null; return render(); }
   const st = curStep();
   if (st === 3) { S.setupOpen = true; window.scrollTo({top:0}); return render(); }
@@ -915,6 +983,26 @@ document.addEventListener('click', async e => {
   if (a === 'demo') { S.po = S.po || 'TEST-5000'; if (S.brand === 'andover') S.coll = S.coll || 'SAMPLE COLLECTION BY TEST'; load(parseRows(parseCsv(demoOf()))); S.setupOpen = true; return render(); }
   if (a === 'tpl') { const url = URL.createObjectURL(new Blob(['﻿' + demoOf()], {type:'text/csv'})); const x = document.createElement('a'); x.href = url; x.download = `카톤마크_양식_${BRANDS[S.brand].name}_${S.mode === 'drop' ? '드롭십' : '본선적'}.csv`; x.click(); return; }
   // 번호표 선택
+  if (a === 'runtog') { const s0 = +b.dataset.s, e0 = +b.dataset.e, cs = N.cartons.filter(c => c.no >= s0 && c.no <= e0), every = cs.length && cs.every(c => S.sel.has(c.no)); cs.forEach(c => every ? S.sel.delete(c.no) : S.sel.add(c.no)); }
+  if (a === 'runpick') { S.pick = {s:+b.dataset.s, e:+b.dataset.e}; S.pickq = ''; }
+  if (a === 'pickclose') S.pick = null;
+  if (a === 'pickall' || a === 'picknone' || a === 'picktodo') { const dn = doneSet(); N.cartons.filter(c => c.no >= S.pick.s && c.no <= S.pick.e).forEach(c => { if (a === 'pickall') S.sel.add(c.no); else if (a === 'picknone') S.sel.delete(c.no); else dn.has(c.no) ? S.sel.delete(c.no) : S.sel.add(c.no); }); }
+  if (a === 'pickapply') { const want = parseNums(S.pickq, N); N.cartons.filter(c => c.no >= S.pick.s && c.no <= S.pick.e).forEach(c => want.has(c.no) ? S.sel.add(c.no) : S.sel.delete(c.no)); if (!want.size) { S.toast = {text:'이 구간에 해당하는 번호가 없습니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3000); } }
+  if (a === 'selapply') { const want = parseNums(S.selq, N); S.sel = want; S.toast = {text:want.size ? `${want.size}카톤을 선택했습니다` : '해당하는 번호가 없습니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3000); }
+  if (a === 'editopen') { S.edit = {vals:{}}; }
+  if (a === 'editclose') S.edit = null;
+  if (a === 'editapply') {
+    const map = {}, moving = new Set(), have = new Set(N.cartons.map(c => c.no)); let bad = '';
+    Object.entries(S.edit.vals).forEach(([k, val]) => { const ns = Math.round(+val); if (!ns || ns === +k) return; if (ns < 1) { bad = '번호는 1 이상이어야 합니다'; return; }
+      const run = groupRuns(N).flatMap(g => g.runs).find(r => r.s === +k); if (!run) return;
+      for (let x = run.s; x <= run.e; x++) { map[x] = ns + (x - run.s); moving.add(x); } });
+    if (bad) { S.toast = {text:bad, undo:null}; return render(); }
+    if (!Object.keys(map).length) { S.edit = null; return render(); }
+    const targets = Object.values(map), clash = targets.filter(t => have.has(t) && !moving.has(t)), dup = targets.length !== new Set(targets).size;
+    if ((clash.length || dup) && !confirm(`이미 있는 번호와 겹칩니다 (${[...new Set(clash)].slice(0, 5).join(', ')}${dup ? ' 외 서로 겹침' : ''}).\n겹친 번호는 한 박스에 여러 품목(믹스)으로 합쳐집니다. 계속할까요?`)) return;
+    renumber(map); S.edit = null; S.pdfUrl = '';
+    S.toast = {text:`번호를 고쳤습니다 (${Object.keys(map).length}카톤)`, undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 4000);
+  }
   if (a === 'tog') {
     const no = +b.dataset.no;
     if (S.range) {
@@ -972,6 +1060,9 @@ document.addEventListener('input', e => {
   const t = e.target, f = t.dataset.f; if (!f) return; schedSave();
   if (f === 'blankn') { S.blank.n[t.dataset.i] = Math.max(0, Math.round(+t.value) || 0); const Bk = BRANDS[S.brand], lb = blankEntries().length * Bk.copies, sf = document.querySelector('.sh-f'); if (sf) { sf.querySelector('span b').textContent = lb; sf.querySelector('[data-a=blankpdf]').disabled = !lb; sf.querySelector('[data-a=blankprint]').disabled = !(lb && lb <= 400); } return; }
   if (f === 'cons') { S.cons = t.value; return; }
+  if (f === 'pickq') { S.pickq = t.value; return; }
+  if (f === 'selq') { S.selq = t.value; return; }
+  if (f === 'renum') { S.edit.vals[t.dataset.s] = t.value; return; }
   if (f === 'sheetno') { S.sheet.no = +t.value || 0; return; }
   if (f === 'shea') { S.sheet.sel[t.dataset.i] = t.value.replace(/\D/g, ''); return; }
   if (f === 'sheetUrl') { S.sheetUrl = t.value; return; }
