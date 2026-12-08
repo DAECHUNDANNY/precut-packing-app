@@ -509,7 +509,7 @@ function startColl(names) {
   names = [].concat(names);
   const rows = S.db.rows.filter(r => names.includes(lab(r)));
   S.pdrop = false; S.dbColl = names[0]; S.srcLabel = names.map(n => n.replace(/ \(.*\)$/, '')).join(' + '); S.fromPack = false; S.pdfUrl = '';
-  S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:r.po || '', coll:S.brand === 'andover' ? (r.coll || '') : '', title:r.title || '', qty:'', start:0, fromSheet:true, ord:r.ord, multiOrd:names.length > 1}));
+  S.items = rows.map(r => ({code:r.code, barcode:r.barcode || learnedBc(r.code), cartons:r.cartons || 0, po:r.po || '', coll:S.brand === 'andover' ? (r.coll || '') : '', title:r.title || '', qty:'', start:0, fromSheet:true, ord:r.ord, multiOrd:names.length > 1}));
   S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.msg = ''; S.multi = false; S.multiSel = [];
   S.po = rows.find(r => r.po)?.po || S.po;
   if (S.brand === 'andover' && rows[0] && rows[0].coll) S.coll = rows[0].coll;
@@ -582,7 +582,9 @@ function takeHandoff() {
   const n = applyBarcodes(); S.dbMsg = n ? `시트에서 바코드 ${n}개를 채웠습니다` : '';
   S.setupOpen = false; return true;
 }
-const dbColls = () => [...new Set((S.db?.rows || []).map(lab))];
+const LEARN = '@RILEY-ITEMS';   // learned Riley item barcodes (repeat orders): hidden from lists, only fills empty barcodes
+const learnedBc = code => { const r = (S.db?.rows || []).find(x => x.coll === LEARN && x.code === String(code).toUpperCase()); return r ? r.barcode : ''; };
+const dbColls = () => [...new Set((S.db?.rows || []).filter(r => r.coll !== LEARN).map(lab))];
 // 엑셀에서 온 품목 중 바코드가 비어 있는 것을 시트에서 채운다
 function applyBarcodes() {
   if (!S.db) return 0;
@@ -964,7 +966,7 @@ document.addEventListener('click', async e => {
   if (a === 'multigo') { startColl(S.multiSel); return render(); }
   if (a === 'allcolls') S.showAllColls = !S.showAllColls;
   if (a === 'resetitems') { S.pdrop = false; S.items = []; S.mix = {}; S.sel = new Set(); S.srcLabel = ''; S.msg = ''; S.pdfUrl = ''; S.fromPack = false; S.setupOpen = true; }
-  if (a === 'dbstart') { const rows = S.db.rows.filter(r => lab(r) === S.dbColl); S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:'', coll:'', qty:'', start:0, fromSheet:true})); S.mix = {}; S.sel = new Set(); if (S.brand === 'andover' && !S.coll && rows[0] && rows[0].coll) S.coll = rows[0].coll; S.dbMsg = `${S.dbColl}: 품목 ${rows.length}개를 채웠습니다`; }
+  if (a === 'dbstart') { const rows = S.db.rows.filter(r => lab(r) === S.dbColl); S.items = rows.map(r => ({code:r.code, barcode:r.barcode || learnedBc(r.code), cartons:r.cartons || 0, po:'', coll:'', qty:'', start:0, fromSheet:true})); S.mix = {}; S.sel = new Set(); if (S.brand === 'andover' && !S.coll && rows[0] && rows[0].coll) S.coll = rows[0].coll; S.dbMsg = `${S.dbColl}: 품목 ${rows.length}개를 채웠습니다`; }
   if (a === 'pickcoll') { const c = S.pickColls[+b.dataset.i], items = S.allItems.filter(x => x.coll === c); S.coll = c; S.msg = ''; load(items); S.setupOpen = true; return render(); }
   if (a === 'dbcsv' || a === 'sheettpl') {
     const NL = '\n';
