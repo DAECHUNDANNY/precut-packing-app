@@ -6,27 +6,30 @@
 <title>프리컷 카톤마크 (Zebra 테스트)</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:system-ui,'맑은 고딕',sans-serif;background:#eef0f4;color:#14213d;-webkit-text-size-adjust:100%}
+body{margin:0;font-size:17px;line-height:1.45;font-family:system-ui,'맑은 고딕',sans-serif;background:#eef0f4;color:#14213d;-webkit-text-size-adjust:100%}
 header{background:#14213d;color:#fff;padding:14px 16px}
 header h1{margin:0;font-size:18px}header small{color:#b9c3dc}
 .pad{padding:12px;max-width:760px;margin:0 auto}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
-.card h2{margin:0 0 8px;font-size:16px}
-.card h2 i{font-style:normal;display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#14213d;color:#fff;font-size:13px;margin-right:6px}
-.seg{display:flex;gap:8px}.seg button{flex:1;border:2px solid #cdd3df;background:#fff;border-radius:12px;padding:10px 6px;font-size:15px;font-weight:800;color:#14213d;line-height:1.35}
-.seg button small{display:block;font-weight:400;font-size:12px;color:#667}
+.card h2{margin:0 0 10px;font-size:19px}
+.card h2 i{font-style:normal;display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#14213d;color:#fff;font-size:14px;margin-right:8px}
+.seg{display:flex;gap:8px}.seg button{flex:1;border:2px solid #cdd3df;background:#fff;border-radius:12px;padding:12px 6px;font-size:18px;font-weight:800;color:#14213d;line-height:1.35}
+.seg button small{display:block;font-weight:400;font-size:13px;color:#667}
 .seg button.on{background:#14213d;color:#fff;border-color:#14213d}.seg button.on small{color:#c7d0e3}
-label.sm{display:block;font-size:12px;color:#556;margin:8px 0 3px}
-input[type=text],input[type=number]{width:100%;height:46px;border:2px solid #cdd3df;border-radius:10px;padding:0 10px;font-size:17px}
+label.sm{display:block;font-size:14px;color:#445;margin:10px 0 4px}
+input[type=text],input[type=number]{width:100%;height:52px;border:2px solid #cdd3df;border-radius:10px;padding:0 10px;font-size:19px}
 .row2{display:flex;gap:8px}.row2>div{flex:1;min-width:0}
-button.p{border:0;border-radius:12px;background:#e8590c;color:#fff;height:50px;padding:0 18px;font-size:17px;font-weight:800}
-button.g{border:2px solid #14213d;border-radius:12px;background:#fff;height:46px;padding:0 14px;font-size:15px;font-weight:800;color:#14213d}
+button.p{border:0;border-radius:12px;background:#e8590c;color:#fff;height:58px;padding:0 18px;font-size:19px;font-weight:800}
+button.g{border:2px solid #14213d;border-radius:12px;background:#fff;height:52px;padding:0 14px;font-size:16px;font-weight:800;color:#14213d}
 button:disabled{opacity:.45}
-.file{display:flex;align-items:center;justify-content:center;border:2px dashed #14213d;border-radius:12px;height:54px;font-weight:800;margin-bottom:8px}
+.file{display:flex;align-items:center;justify-content:center;border:2px dashed #14213d;border-radius:12px;height:64px;font-size:18px;font-weight:800;margin-bottom:8px}
 table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 4px;border-bottom:1px solid #e3e6ee;text-align:left}th{color:#667;font-weight:600;font-size:12px}
 td.no{font-weight:800;white-space:nowrap}
-.warn{background:#fff1f0;border:2px solid #f3b4ae;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:8px;line-height:1.5}
-.ok{background:#eaf7ee;border-radius:10px;padding:8px 10px;font-size:13px;margin-top:8px}
+.warn{background:#fff1f0;border:2px solid #f3b4ae;border-radius:10px;padding:10px 12px;font-size:15px;margin-top:8px;line-height:1.5}
+.ok{background:#eaf7ee;border-radius:10px;padding:10px 12px;font-size:15px;margin-top:8px}
+.collist{display:grid;gap:8px}.coll{display:flex;justify-content:space-between;align-items:center;gap:8px;border:2px solid #14213d;background:#fff;border-radius:12px;min-height:60px;padding:8px 14px;font-size:18px;color:#14213d;text-align:left}.coll small{color:#667;font-size:14px;white-space:nowrap}.coll:active{background:#e6ebf7}.coll.on{background:#e6ebf7;border-color:#e8590c}button.g.on{background:#14213d;color:#fff}
+.more summary{font-weight:800;font-size:16px;padding:8px 0;color:#445}
+details.card.more{padding:6px 14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{border:2px solid #cdd3df;background:#fff;border-radius:10px;min-height:40px;padding:0 10px;font-weight:700;font-size:14px;color:#14213d}.chips button.on{background:#14213d;color:#fff;border-color:#14213d}
 .mixrow{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #eef0f4;font-size:14px}.mixrow b{min-width:58px}.mixrow span{flex:1}.mixrow button{border:0;background:#fde2e2;color:#b00020;border-radius:8px;height:36px;padding:0 10px;font-weight:800}
 .prev{background:#9aa3b5;border-radius:12px;padding:14px;text-align:center;overflow:auto}
@@ -36,22 +39,22 @@ td.no{font-weight:800;white-space:nowrap}
 .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.actions .p{flex:1;min-width:150px}
 
 .sheetbox{margin-top:10px;padding:10px;background:#f4f6fa;border-radius:12px}.sheetbox select{width:100%;height:46px;border:2px solid #cdd3df;border-radius:10px;font-size:16px;padding:0 8px;background:#fff}
-.ctbl{border:1px solid #e3e6ee;border-radius:10px;max-height:240px;overflow:auto}.crow{display:flex;align-items:center;gap:8px;padding:6px 10px;border-top:1px solid #eef0f4;font-size:14px}.crow:first-child{border-top:0}.crow span{flex:1;min-width:0;word-break:break-all}.crow i{font-style:normal;font-size:11px;color:#12a150;margin-left:4px}.crow i.nb{color:#c8102e}.crow input{width:84px;height:40px;font-size:16px}
-.summ{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}.summ b{font-size:16px}
-.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.tools button{border:2px solid #cdd3df;background:#fff;border-radius:10px;min-height:42px;padding:0 12px;font-weight:800;font-size:14px;color:#14213d}
+.ctbl{border:1px solid #e3e6ee;border-radius:10px;max-height:46vh;overflow:auto}.crow{display:flex;align-items:center;gap:8px;padding:8px 10px;border-top:1px solid #eef0f4;font-size:16px}.crow:first-child{border-top:0}.crow span{flex:1;min-width:0;word-break:break-all}.crow i{font-style:normal;font-size:11px;color:#12a150;margin-left:4px}.crow i.nb{color:#c8102e}.crow input{width:96px;height:48px;font-size:19px}
+.summ{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 14px}.summ b{font-size:18px}
+.tools{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}.tools button{border:2px solid #cdd3df;background:#fff;border-radius:10px;min-height:48px;padding:0 12px;font-weight:800;font-size:16px;color:#14213d}
 .tools button.on{background:#14213d;color:#fff;border-color:#14213d}.tools .mixbtn{border-color:#e8590c;color:#b44000;margin-left:auto}
-.hintbar{background:#fff6e5;border-radius:8px;padding:6px 10px;font-size:13px;margin:4px 0}
-.legend{font-size:12px;color:#667;margin:2px 0 4px}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:#14213d;vertical-align:-1px;margin:0 3px 0 8px}.sw.d{background:#bfe0c8}.sw.m{background:#fff;border:2px solid #e8590c}
-.ihead{display:flex;justify-content:space-between;align-items:baseline;margin:12px 0 6px;font-size:14px}.ihead span{color:#667;font-size:12px}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:6px}
-.gno{position:relative;min-height:54px;border:2px solid #cdd3df;border-radius:10px;background:#fff;font-size:17px;font-weight:800;color:#14213d;font-variant-numeric:tabular-nums}
+.hintbar{background:#fff6e5;border-radius:8px;padding:8px 12px;font-size:15px;margin:4px 0}
+.legend{font-size:14px;color:#667;margin:2px 0 4px}.sw{display:inline-block;width:12px;height:12px;border-radius:3px;background:#14213d;vertical-align:-1px;margin:0 3px 0 8px}.sw.d{background:#bfe0c8}.sw.m{background:#fff;border:2px solid #e8590c}
+.ihead{display:flex;justify-content:space-between;align-items:baseline;margin:14px 0 6px;font-size:17px}.ihead span{color:#667;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+.gno{position:relative;min-height:60px;border:2px solid #cdd3df;border-radius:10px;background:#fff;font-size:20px;font-weight:800;color:#14213d;font-variant-numeric:tabular-nums}
 .gno.done{background:#e2f3e8;border-color:#bfe0c8;color:#4a7a5a}.gno.sel{background:#14213d;border-color:#14213d;color:#fff}.gno.mix{border-color:#e8590c}
 .gno .ck{position:absolute;top:1px;right:4px;font-size:11px;font-style:normal;color:#12a150}.gno.sel .ck{color:#9ee0b3}
 .gno .mk{position:absolute;bottom:1px;left:0;right:0;font-size:10px;font-style:normal;color:#e8590c;font-weight:700}.gno.sel .mk{color:#ffb98a}
 .prevbox{margin-top:12px}.prevbox summary{font-weight:700;font-size:14px;padding:6px 0}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:10;background:#fff;border-top:1px solid #cdd3df;padding:8px 10px calc(8px + env(safe-area-inset-bottom));display:flex;gap:6px;align-items:center;box-shadow:0 -4px 14px rgba(0,0,0,.12)}
-.bsum{flex:1;font-size:13px;line-height:1.3;min-width:0}.bsum b{font-size:19px}.bsum .redo{display:block;color:#b44000;font-size:11px}
-.bar .g{height:48px;padding:0 10px}.bar .p{height:48px;padding:0 16px}
+.bsum{flex:1;font-size:15px;line-height:1.3;min-width:0}.bsum b{font-size:19px}.bsum .redo{display:block;color:#b44000;font-size:11px}
+.bar .g{height:54px;padding:0 12px;font-size:16px}.bar .p{height:54px;padding:0 18px;font-size:19px}
 .bsback{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));z-index:21;box-shadow:0 -6px 24px rgba(0,0,0,.3);max-width:760px;margin:0 auto}
 .sh-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.sh-h b{font-size:20px}
@@ -59,13 +62,13 @@ td.no{font-weight:800;white-space:nowrap}
 .mchk{width:44px;height:44px;border:2px solid #cdd3df;border-radius:10px;background:#fff;font-size:24px;font-weight:800;color:#fff;flex:none}.mrow.on .mchk{background:#e8590c;border-color:#e8590c}.mrow.on .mchk:disabled,.mchk:disabled{opacity:1;background:#9aa3b5;border-color:#9aa3b5}
 .mn{flex:1;min-width:0}.mn b{display:block;font-size:15px;word-break:break-all}.mn small{color:#667;font-size:12px}
 .sh-f{display:flex;align-items:center;gap:8px;margin-top:10px;border-top:1px solid #e3e6ee;padding-top:10px}.sh-f span{flex:1;font-size:14px}.sh-f b{font-size:20px}
-.toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:30;background:#14213d;color:#fff;border-radius:12px;padding:10px 12px;display:flex;justify-content:space-between;align-items:center;font-size:14px}.toast button{border:0;background:#fff;color:#14213d;border-radius:8px;height:34px;padding:0 12px;font-weight:800}
+.toast{position:fixed;left:12px;right:12px;bottom:92px;z-index:30;background:#14213d;color:#fff;border-radius:12px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;font-size:16px}.toast button{border:0;background:#fff;color:#14213d;border-radius:8px;height:34px;padding:0 12px;font-weight:800}
 #printArea{display:none}
 @media print{body>*:not(#printArea){display:none!important}#printArea{display:block}#printArea svg{display:block;page-break-after:always;break-after:page}}
 </style>
 </head>
 <body>
-<header><h1>프리컷 카톤마크 <small>Zebra 라벨 테스트</small></h1><small>본선적: 번호를 미리 찍고 믹스는 같은 번호로 · 드롭십: 번호는 비워서 수기</small></header>
+<header><h1>프리컷 카톤마크 <small>Zebra 라벨</small></h1><small>① 컬렉션 누르기 → ② 카톤 수 넣기 → ③ 인쇄</small></header>
 <div class="pad" id="app"></div>
 <div id="printArea"></div>
 <script src="weekly.js"></script>
@@ -81,7 +84,8 @@ const BRANDS = {
   riley:   {name:'RILEY',   w:150, h:100, copies:4, start0:1001, title:'RILEY BLAKE DESIGNS'},
   andover: {name:'ANDOVER', w:100, h:150, copies:2, start0:5001, title:'ANDOVER FABRICS INC'},
 };
-const S = {sheetUrl:localStorage.getItem('cm_sheet') || '', db:(() => { try { return JSON.parse(localStorage.getItem('cm_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:'main', blankNo:false, noBc:false, brand:'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:1001, hundred:true, setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
+const DEFAULT_SHEET = 'https://docs.google.com/spreadsheets/d/1ztYUf6H94AJldT0L_8XWu14e6CoOYJiwOS6VwhD1qQM/edit?usp=sharing';
+const S = {sheetUrl:localStorage.getItem('cm_sheet') || DEFAULT_SHEET, srcLabel:'', showAllColls:false, advOpen:'', db:(() => { try { return JSON.parse(localStorage.getItem('cm_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:localStorage.getItem('cm_mode') === 'drop' ? 'drop' : 'main', blankNo:false, noBc:false, brand:localStorage.getItem('cm_brand') === 'andover' ? 'andover' : 'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:localStorage.getItem('cm_brand') === 'andover' ? 5001 : 1001, hundred:true, setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
 
 // ---------- 바코드 (UPC-A / EAN-13) ----------
 const LC = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
@@ -366,7 +370,8 @@ function dropFromRows(rows) {
 const parseRows = rows => S.mode === 'drop' ? dropFromRows(rows) : itemsFromRows(rows);
 // ---------- 본사가 올린 바코드 시트 (구글 스프레드시트) ----------
 // 시트 열: COLLECTION · ITEM · BARCODE (선택: CARTONS)   — 바코드 정보만 올린다
-const BCOLS = {coll:['collection', '컬렉션'], code:['item', 'itemcode', 'code', '품목', '코드', 'category'], barcode:['barcode', '바코드', '바코드번호', 'upc'], cartons:['cartons', '카톤', '카톤수', 'ct'], upd:['updated', '갱신', '갱신일', '올린날짜']};
+const BCOLS = {coll:['collection', '컬렉션'], code:['item', 'itemcode', 'code', '품목', '코드', 'category'], barcode:['barcode', '바코드', '바코드번호', 'upc'], cartons:['cartons', '카톤', '카톤수', 'ct'], upd:['updated', '갱신', '갱신일', '올린날짜'], ord:['order', 'orderno', '오더', '오더번호'], po:['po', 'pono', 'po번호']};
+const lab = r => r.ord ? `${r.ord} (${r.coll || '컬렉션 없음'})` : (r.coll || '(컬렉션 없음)');   // 공장은 오더번호로 본다: 오더번호 (컬렉션)
 function sheetCsvUrl(u) {
   u = String(u || '').trim(); if (!u) return '';
   if (/output=csv|tqx=out:csv/.test(u)) return u;                                 // 이미 CSV 주소
@@ -381,20 +386,33 @@ function dbFromRows(rows) {
   Object.entries(BCOLS).forEach(([k, names]) => { const i = hdr.findIndex(h => names.includes(h)); if (i >= 0) idx[k] = i; });
   if (idx.code === undefined || idx.barcode === undefined) return [];
   const g = (r, k) => idx[k] === undefined ? '' : String(r[idx[k]] ?? '').trim();
-  return rows.slice(1).filter(r => g(r, 'code') && g(r, 'barcode')).map(r => ({coll:g(r, 'coll'), code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:+g(r, 'cartons').replace(/,/g, '') || 0, upd:g(r, 'upd')}));
+  return rows.slice(1)
+    .filter(r => g(r, 'code')).map(r => ({coll:g(r, 'coll'), code:g(r, 'code').toUpperCase(), barcode:g(r, 'barcode'), cartons:+g(r, 'cartons').replace(/,/g, '') || 0, upd:g(r, 'upd'), ord:g(r, 'ord'), po:g(r, 'po')}));
 }
+function startColl(names) {
+  names = [].concat(names);
+  const rows = S.db.rows.filter(r => names.includes(lab(r)));
+  S.dbColl = names[0]; S.srcLabel = names.map(n => n.replace(/ \(.*\)$/, '')).join(' + '); S.fromPack = false; S.pdfUrl = '';
+  S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:r.po || '', coll:'', qty:'', start:0, fromSheet:true, ord:r.ord, multiOrd:names.length > 1}));
+  S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.msg = ''; S.multi = false; S.multiSel = [];
+  S.po = rows.find(r => r.po)?.po || S.po;
+  if (S.brand === 'andover' && rows[0] && rows[0].coll) S.coll = rows[0].coll;
+  S.setupOpen = true;
+  setTimeout(() => window.scrollTo({top:0}), 0);
+}
+function defaultSel() { const N = numbering(), d = doneSet(); S.sel = new Set(N.cartons.filter(c => !d.has(c.no)).map(c => c.no)); }
 async function loadSheet() {
   const url = sheetCsvUrl(S.sheetUrl);
-  if (!url) { S.dbMsg = '구글 시트 주소를 넣으세요'; return; }
+  if (!url) { S.dbMsg = '바코드 시트 주소가 없습니다 (아래 [다른 방법 · 설정]에서 넣으세요)'; return; }
   try {
     const res = await fetch(url, {cache:'no-store'});
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const rows = dbFromRows(parseCsv(await res.text()));
     if (!rows.length) throw new Error('COLLECTION · ITEM · BARCODE 열을 찾지 못했습니다 (시트가 "링크가 있는 모든 사용자 보기"인지, 머리글이 맞는지 확인)');
     S.db = {rows, at:Date.now()}; localStorage.setItem('cm_bcdb', JSON.stringify(S.db)); localStorage.setItem('cm_sheet', S.sheetUrl);
-    { const u = rows.map(r => r.upd).filter(Boolean).sort().pop(); S.dbMsg = `불러옴: 컬렉션 ${dbColls().length}개 · 품목 ${rows.length}개${u ? ' · 시트 갱신 ' + u : ''}`; }
+    { const u = rows.map(r => r.upd).filter(Boolean).sort().pop(); S.dbMsg = `바코드 목록 최신${u ? ' · 본사 갱신 ' + u : ''}`; }
   } catch (err) {
-    S.dbMsg = '불러오지 못했습니다: ' + err.message + (S.db ? ' — 저장해 둔 이전 데이터를 씁니다' : '');
+    S.dbMsg = S.db ? '인터넷이 안 되어 저장해 둔 이전 바코드 목록을 씁니다' : '바코드 목록을 불러오지 못했습니다: ' + err.message;
   }
 }
 // 본사 주간 리스트 받기: 본사가 보낸 링크(#dl=주소|코드)를 열면 저장되고, 버튼으로 코드만으로 받는다
@@ -440,7 +458,7 @@ function takeHandoff() {
   const n = applyBarcodes(); S.dbMsg = n ? `시트에서 바코드 ${n}개를 채웠습니다` : '';
   S.setupOpen = false; return true;
 }
-const dbColls = () => [...new Set((S.db?.rows || []).map(r => r.coll || '(컬렉션 없음)'))];
+const dbColls = () => [...new Set((S.db?.rows || []).map(lab))];
 // 엑셀에서 온 품목 중 바코드가 비어 있는 것을 시트에서 채운다
 function applyBarcodes() {
   if (!S.db) return 0;
@@ -448,7 +466,7 @@ function applyBarcodes() {
   S.items.forEach(it => {
     if (it.barcode) return;
     const hits = S.db.rows.filter(r => r.code === it.code);
-    const hit = (S.dbColl && hits.find(r => (r.coll || '(컬렉션 없음)') === S.dbColl)) || hits[0];
+    const hit = (S.dbColl && hits.find(r => lab(r) === S.dbColl)) || hits[0];
     if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; }
   });
   return n;
@@ -502,44 +520,63 @@ function render() {
   if (S.items.length && !S.setupOpen) {
     h += `<div class="card summ"><div><b>${B.name}</b> ${S.mode === 'drop' ? '드롭십' : '본선적'}${S.mode === 'main' && S.blankNo ? ' · 번호 비움' : ''} ${S.mode === 'drop' ? '' : ` · PO ${esc(S.po) || '–'}`} · ${S.items.length}${S.mode === 'drop' ? '건' : '품목'} · ${N.cartons.length}카톤</div><button class="g" style="white-space:nowrap" data-a="setup">설정 변경</button></div>`;
   } else {
-    const dl = dlCfg();
-    if (dl) h += `<div class="card"><div style="font-weight:800;margin-bottom:4px">📥 본사 주간 프리컷 리스트</div><div style="font-size:13px;color:#556;margin-bottom:8px">${esc(S.dlMsg || '버튼을 누르면 본사가 올린 최신 리스트(엑셀)를 받습니다. 구글 계정은 필요 없습니다.')}</div><button class="g" data-a="dllist" style="width:100%" ${S.dlBusy ? 'disabled' : ''}>${S.dlBusy ? '받는 중…' : '주간 리스트 받기'}</button></div>`;
     const ho = handoffInfo();
-    if (ho) h += `<div class="card" style="border:2px solid #1d6b3a"><div style="font-weight:800;margin-bottom:4px">📦 패킹앱에서 보낸 작업</div><div style="font-size:14px;margin-bottom:8px">${esc(ho.label)} · PO ${esc(ho.po) || '–'} · ${ho.items}품목 · ${ho.cartons}카톤 · ${esc(ho.when)}<br><small style="color:#555">패킹앱에서 정한 카톤 번호와 수량 그대로 가져옵니다. 같은 번호에 여러 품목이면 믹스로 처리됩니다.</small></div><button class="p" data-a="handoff" style="width:100%">이 작업으로 라벨 만들기</button></div>`;
-    h += `<div class="card"><h2><i>1</i>구분 · 브랜드 · 엑셀</h2><div class="seg" style="margin-bottom:8px">
-      <button data-a="mode" data-m="main" class="${S.mode === 'main' ? 'on' : ''}">본선적<small>카톤 번호를 미리 지정</small></button>
-      <button data-a="mode" data-m="drop" class="${S.mode === 'drop' ? 'on' : ''}">드롭십<small>번호는 비워서 출력(수기)</small></button></div><div class="seg">
+    if (ho) h += `<div class="card" style="border:2px solid #1d6b3a"><div style="font-weight:800;margin-bottom:4px">📦 패킹앱에서 보낸 작업</div><div style="font-size:15px;margin-bottom:8px">${esc(ho.label)} · PO ${esc(ho.po) || '–'} · ${ho.items}품목 · ${ho.cartons}카톤 · ${esc(ho.when)}<br><small style="color:#555">패킹앱에서 정한 카톤 번호와 수량 그대로 가져옵니다. 같은 번호에 여러 품목이면 믹스로 처리됩니다.</small></div><button class="p" data-a="handoff" style="width:100%">이 작업으로 라벨 만들기</button></div>`;
+    h += `<div class="card"><h2><i>1</i>어떤 라벨을 만드나요?</h2><div class="seg">
       <button data-a="brand" data-b="riley" class="${S.brand === 'riley' ? 'on' : ''}">라일리<small>가로 15×10cm · 카톤당 4장</small></button>
       <button data-a="brand" data-b="andover" class="${S.brand === 'andover' ? 'on' : ''}">앤도버<small>세로 10×15cm · 카톤당 2장</small></button></div>
-      <label class="file" style="margin-top:10px">엑셀(.xlsx) 또는 CSV 선택<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label>
-      <div class="actions" style="margin-top:0"><button class="g" data-a="tpl">양식 받기(CSV)</button><button class="g" data-a="demo">샘플로 시험</button></div>
-      ${S.mode === 'main' ? `<div class="sheetbox"><label class="sm">본사 바코드 시트 (구글 스프레드시트 주소)</label>
-        <div class="row2"><div style="flex:3"><input type="text" data-f="sheetUrl" value="${esc(S.sheetUrl)}" placeholder="https://docs.google.com/spreadsheets/d/…"></div><div><button class="g" style="width:100%" data-a="sheetload">불러오기</button></div></div>
-        ${S.dbMsg ? `<div class="ok" style="margin-top:6px">${esc(S.dbMsg)}</div>` : S.db ? `<small style="color:#667">저장된 시트: 컬렉션 ${dbColls().length}개 · 품목 ${S.db.rows.length}개 (${new Date(S.db.at).toLocaleDateString('ko-KR')})</small>` : ''}
-        ${S.db ? `<label class="sm">컬렉션으로 시작</label><div class="row2"><div style="flex:3"><select id="dbcoll" data-f="dbColl"><option value="">컬렉션 선택…</option>${dbColls().map(c => `<option ${c === S.dbColl ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div><div><button class="g" style="width:100%" data-a="dbstart" ${S.dbColl ? '' : 'disabled'}>품목 채우기</button></div></div>
-        <div class="actions" style="margin-top:6px"><button class="g" data-a="dbcsv" ${S.dbColl ? '' : 'disabled'}>이 컬렉션 CSV 내려받기</button><button class="g" data-a="sheettpl">시트 양식(CSV)</button></div>` : '<div class="actions" style="margin-top:6px"><button class="g" data-a="sheettpl">시트 양식(CSV)</button></div>'}</div>` : ''}
-      <small style="color:#667;display:block;margin-top:6px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small>`;
-    if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
-    if (S.pickColls) h += `<div class="chips">${S.pickColls.map((c, i) => `<button data-a="pickcoll" data-i="${i}">${esc(c)}</button>`).join('')}</div>`;
-    if (S.items.length) {
-      h += `<div class="row2" style="margin-top:6px"><div><label class="sm">PO NO</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
-        <div><label class="sm">${S.brand === 'andover' ? 'COLLECTION' : '(앤도버만 사용)'}</label><input type="text" data-f="coll" value="${esc(S.coll)}" ${S.brand === 'andover' ? '' : 'disabled'} placeholder="컬렉션 이름"></div></div>
-        ${S.mode === 'main' ? `<label class="sm">품목별 카톤 수 (시트로 시작했거나 엑셀에 없으면 여기서 입력)</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow"><span>${esc(it.code)}${it.fromSheet ? ' <i>시트</i>' : !it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span><input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤"></div>`).join('')}</div>` : ''}
-        ${S.mode === 'drop' ? '' : `<div class="row2"><div><label class="sm">시작 카톤 번호</label><input type="number" inputmode="numeric" data-f="start0" value="${S.start0}"></div>
-        <div><label class="sm">품목 사이 번호</label><div class="seg"><button data-a="hundred" data-v="1" class="${S.hundred ? 'on' : ''}">새 백 단위</button><button data-a="hundred" data-v="0" class="${S.hundred ? '' : 'on'}">이어서</button></div></div></div>
-        <div class="row2"><div><label class="sm">카톤 번호 인쇄</label><div class="seg"><button data-a="blankno" data-v="0" class="${S.blankNo ? '' : 'on'}">번호 찍기<small>미리 겹치지 않게</small></button><button data-a="blankno" data-v="1" class="${S.blankNo ? 'on' : ''}">번호 비우기<small>매직으로 현장 기입</small></button></div></div></div>`}
-        <div class="actions"><button class="p" data-a="setup">${S.mode === 'drop' ? '출력 목록 만들기 →' : '번호표 만들기 →'}</button></div>`;
+      <div class="seg" style="margin-top:8px">
+      <button data-a="mode" data-m="main" class="${S.mode === 'main' ? 'on' : ''}">본선적<small>카톤 번호를 라벨에 인쇄</small></button>
+      <button data-a="mode" data-m="drop" class="${S.mode === 'drop' ? 'on' : ''}">드롭십<small>카톤 번호 비움 (손으로 씀)</small></button></div></div>`;
+    const lastSel = S.srcLabel || '';
+    if (!S.items.length) {
+      if (S.mode === 'main') {
+        const all = dbColls(), rc = c => (S.db.rows.find(r => lab(r) === c) || {}).coll || '', isR = c => /(-|^[A-Z]{1,3})\d{5,6}(-[A-Z]{2,4})?$/i.test(rc(c)), mine = all.filter(c => !/^TEST/i.test(rc(c)) && (S.brand === 'riley' ? isR(c) : !isR(c))), list = S.showAllColls ? all : mine;
+        h += `<div class="card"><h2><i>2</i>컬렉션을 누르세요</h2>`;
+        if (S.db) {
+          h += `<div class="ok" style="margin:0 0 8px">${esc(S.dbMsg || '바코드 목록 준비됨')}</div>`;
+          h += list.length ? `<div class="collist">${list.map(c => { const n = S.db.rows.filter(r => lab(r) === c).length; const on = S.multi && (S.multiSel || []).includes(c); return `<button class="coll${on ? ' on' : ''}" data-a="startcoll" data-c="${esc(c)}"><b>${S.multi ? (on ? '✔ ' : '☐ ') : ''}${esc(c)}</b><small>품목 ${n}개</small></button>`; }).join('')}</div>` : '<div class="warn">이 브랜드의 컬렉션이 없습니다. 아래 [전체 보기]를 눌러 보세요.</div>';
+          h += `<div class="actions" style="margin-top:8px"><button class="g${S.multi ? ' on' : ''}" data-a="multi">${S.multi ? '합치기 취소' : '오더 여러 개 합치기'}</button>${S.multi && (S.multiSel || []).length ? `<button class="p" data-a="multigo">${S.multiSel.length}개 오더로 시작 →</button>` : ''}<button class="g" data-a="allcolls">${S.showAllColls ? '이 브랜드만 보기' : '전체 컬렉션 보기'}</button><button class="g" data-a="sheetload">다시 불러오기</button></div>`;
+        } else {
+          h += `<div class="${S.dbMsg && !/중…/.test(S.dbMsg) ? 'warn' : 'ok'}" style="margin:0 0 8px">${esc(S.dbMsg || '바코드 목록을 불러오는 중…')}</div><button class="g" data-a="sheetload" style="width:100%">다시 불러오기</button>`;
+        }
+        h += `</div>`;
+      } else {
+        h += `<div class="card"><h2><i>2</i>엑셀 파일을 고르세요</h2><label class="file">엑셀(.xlsx) 또는 CSV 선택<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label></div>`;
+      }
+      if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
+      if (S.pickColls) h += `<div class="chips">${S.pickColls.map((c, i) => `<button data-a="pickcoll" data-i="${i}">${esc(c)}</button>`).join('')}</div>`;
+      const dl = dlCfg();
+      if (dl) h += `<div class="card"><div style="font-weight:800;margin-bottom:4px">📥 본사 주간 프리컷 리스트</div><div style="font-size:14px;color:#556;margin-bottom:8px">${esc(S.dlMsg || '누르면 본사가 올린 최신 리스트(엑셀)를 받습니다.')}</div><button class="g" data-a="dllist" style="width:100%" ${S.dlBusy ? 'disabled' : ''}>${S.dlBusy ? '받는 중…' : '주간 리스트 받기'}</button></div>`;
+      h += `<details class="card more" data-adv="more" ${S.advOpen === 'more' ? 'open' : ''}><summary>다른 방법 · 설정</summary>
+        ${S.mode === 'main' ? `<label class="file" style="margin-top:10px">엑셀(.xlsx) 또는 CSV 파일로 시작<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label>` : ''}
+        <div class="actions" style="margin-top:0"><button class="g" data-a="tpl">양식 받기(CSV)</button><button class="g" data-a="demo">샘플로 시험</button></div>
+        ${S.mode === 'main' ? `<label class="sm">본사 바코드 시트 주소 (바뀐 경우에만)</label><div class="row2"><div style="flex:3"><input type="text" data-f="sheetUrl" value="${esc(S.sheetUrl)}"></div><div><button class="g" style="width:100%" data-a="sheetload">저장 후 불러오기</button></div></div>` : ''}
+        <small style="color:#667;display:block;margin-top:8px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small></details>`;
+    } else {
+      h += `<div class="card summ"><div>${S.srcLabel && S.mode === 'main' ? `<small style="color:#667">선택한 컬렉션</small><br><b>${esc(S.srcLabel)}</b> · 품목 ${S.items.length}개` : `불러온 <b>${S.items.length}</b>${S.mode === 'drop' ? '건' : '품목'}`}</div><button class="g" style="white-space:nowrap" data-a="resetitems">다시 고르기</button></div>`;
+      if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
+      h += `<div class="card"><h2><i>2</i>${S.mode === 'main' ? 'PO 번호와 카톤 수를 넣으세요' : 'PO 번호를 확인하세요'}</h2>
+        <div class="row2"><div><label class="sm">PO NO</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
+        ${S.brand === 'andover' ? `<div><label class="sm">COLLECTION</label><input type="text" data-f="coll" value="${esc(S.coll)}" placeholder="컬렉션 이름"></div>` : ''}</div>
+        ${S.mode === 'main' ? `${(() => { const m = S.items.filter(it => !it.barcode); return m.length ? `<div class="warn" style="margin-top:10px">⚠ <b>바코드가 없는 품목 ${m.length}개</b>: ${m.map(x => esc(x.code)).join(', ')}<br>바코드를 알면 아래 해당 품목의 칸에 숫자를 넣으세요. 모르면 그대로 두면 <b>바코드 없이 번호·내용만</b> 출력됩니다.</div>` : ''; })()}<label class="sm">품목별 카톤 수 (몇 박스인지)</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow" ${!it.barcode ? 'style="flex-wrap:wrap;background:#fff8f0"' : ''}><span>${it.multiOrd && it.ord ? `<small style="color:#667">${esc(it.ord)}</small> ` : ''}${esc(it.code)}${!it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span><input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤">${!it.barcode ? `<input type="text" inputmode="numeric" data-f="bc" data-i="${i}" value="" placeholder="바코드 숫자 (모르면 비워 둠)" style="width:100%;font-size:17px;height:46px;flex-basis:100%">` : ''}</div>`).join('')}</div>` : ''}
+        ${S.mode === 'drop' ? '' : `<details class="more" data-adv="opt" ${S.advOpen === 'opt' ? 'open' : ''} style="margin-top:10px"><summary>인쇄 옵션 (보통 그대로 두세요)</summary>
+          <div class="row2"><div><label class="sm">첫 카톤 번호</label><input type="number" inputmode="numeric" data-f="start0" value="${S.start0}"></div>
+          <div><label class="sm">품목이 바뀔 때 번호</label><div class="seg"><button data-a="hundred" data-v="1" class="${S.hundred ? 'on' : ''}">100 단위로<small>1001, 1101…</small></button><button data-a="hundred" data-v="0" class="${S.hundred ? '' : 'on'}">이어서<small>1001, 1002…</small></button></div></div></div>
+          <label class="sm">라벨의 카톤 번호</label><div class="seg"><button data-a="blankno" data-v="0" class="${S.blankNo ? '' : 'on'}">인쇄함<small>번호가 찍혀 나옴</small></button><button data-a="blankno" data-v="1" class="${S.blankNo ? 'on' : ''}">비워 둠<small>매직으로 직접 씀</small></button></div>
+          <label class="sm">라벨의 바코드</label><div class="seg"><button data-a="nobc" data-v="0" class="${S.noBc ? '' : 'on'}">인쇄함<small>바코드가 찍혀 나옴</small></button><button data-a="nobc" data-v="1" class="${S.noBc ? 'on' : ''}">뺌<small>자리는 비워 둠</small></button></div></details>`}
+        <div class="actions"><button class="p" data-a="setup">${S.mode === 'drop' ? '출력 목록 만들기 →' : '카톤 번호 만들기 →'}</button></div></div>`;
     }
-    h += `</div>`;
   }
   if (S.items.length && !S.setupOpen) {
-    if (bcBad.length) h += `<div class="warn">바코드 확인: ${bcBad.map(x => `${esc(x.code)} (${esc(normBarcode(x.barcode).note)})`).join(', ')}</div>`;
+    if (bcBad.length) h += `<div class="warn">바코드 확인: ${bcBad.map(x => `${esc(x.code)} (${x.barcode ? esc(normBarcode(x.barcode).note) : '바코드 없이 번호·내용만 출력'})`).join(', ')}</div>`;
     N.problems.forEach(p => h += `<div class="warn">${esc(p)}</div>`);
     const cut = S.items.filter(it => labelOps(S.brand, {no:N.last || 1, item:it, ea:''}).trunc);
     if (cut.length) h += `<div class="warn">글자가 너무 길어 일부가 ...로 줄여 찍힙니다: ${cut.map(x => esc(x.code)).join(', ')}</div>`;
     // 2. 번호표
-    h += `<div class="card"><div class="tools"><button data-a="all">전부</button><button data-a="todo">미출력만</button><button data-a="none">해제</button><button data-a="range" class="${S.range ? 'on' : ''}">범위</button>${S.mode === 'drop' ? '' : `<button data-a="nobc" class="${S.noBc ? 'on' : ''}">바코드 ${S.noBc ? '생략 중' : '넣음'}</button><button data-a="blankno" data-v="${S.blankNo ? 0 : 1}" class="${S.blankNo ? 'on' : ''}">번호 ${S.blankNo ? '비움(수기)' : '찍음'}</button><button data-a="addct" class="mixbtn">＋ 추가 카톤(믹스)</button>`}</div>
-      ${S.range ? `<div class="hintbar">${S.anchor ? `#${S.anchor} 부터 — 끝 번호를 누르세요` : '시작 번호를 누르세요 → 끝 번호를 누르면 사이가 모두 선택됩니다'}</div>` : (S.mode === 'drop' ? '<div class="legend">드롭십: 카톤 번호는 라벨에 찍지 않습니다 (아래 번호는 구분용)</div>' : '<div class="legend"><span class="sw"></span>선택 <span class="sw d"></span>출력함 <span class="sw m"></span>MIX(번호 같은 카톤)</div>')}`;
+    h += `<div class="card"><div class="tools"><button data-a="all">전부 선택</button><button data-a="todo">안 뽑은 것만</button><button data-a="none">선택 해제</button><button data-a="range" class="${S.range ? 'on' : ''}">구간 선택</button>${S.mode === 'drop' ? '' : `<button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
+      ${S.mode === 'drop' ? '' : (S.blankNo || S.noBc ? `<div class="hintbar">${S.blankNo ? '카톤 번호는 비워서 출력' : ''}${S.blankNo && S.noBc ? ' · ' : ''}${S.noBc ? '바코드는 빼고 출력' : ''} (바꾸려면 위의 [설정 변경] → 인쇄 옵션)</div>` : '')}
+      ${S.range ? `<div class="hintbar">${S.anchor ? `#${S.anchor} 부터 — 끝 번호를 누르세요` : '시작 번호를 누르세요 → 끝 번호를 누르면 사이가 모두 선택됩니다'}</div>` : (S.mode === 'drop' ? '<div class="legend">드롭십: 카톤 번호는 라벨에 찍지 않습니다 (아래 번호는 구분용)</div>' : '<div class="legend"><span class="sw"></span>선택됨 <span class="sw d"></span>이미 출력(✓) <span class="sw m"></span>믹스(한 박스 여러 품목)</div>')}`;
     S.items.forEach((it, i) => {
       const cs = N.cartons.filter(c => N.owner.get(c.no) === i);
       if (!cs.length) return;
@@ -555,8 +592,8 @@ function render() {
     const one = sel.length === 1 ? sel[0] : null;
     h += `<div class="bar"><div class="bsum"><b>${sel.length}</b>카톤 · 라벨 <b>${labels}</b>장${redo ? `<small class="redo">이미 출력 ${redo}카톤 포함</small>` : ''}</div>
       ${S.mode === 'drop' ? '' : `<button class="g" data-a="mix" ${one ? '' : 'disabled'}>${one && one.mix ? 'MIX 고치기' : '믹스'}</button>`}
-      <button class="g" data-a="pdf" ${labels ? '' : 'disabled'}>PDF</button>
-      <button class="p" data-a="print" ${labels && labels <= 400 ? '' : 'disabled'}>인쇄</button></div>`;
+      <button class="g" data-a="pdf" ${labels ? '' : 'disabled'}>PDF 저장</button>
+      <button class="p" data-a="print" ${labels && labels <= 400 ? '' : 'disabled'}>인쇄하기</button></div>`;
   }
   // 믹스 시트
   if (S.sheet) h += sheetHtml(N);
@@ -636,24 +673,29 @@ function openSheet(no, isNew) {
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-a]'); if (!b) return;
   const a = b.dataset.a, N = numbering();
-  if (a === 'brand') { S.brand = b.dataset.b; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
+  if (a === 'brand') { S.brand = b.dataset.b; localStorage.setItem('cm_brand', S.brand); S.srcLabel = ''; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
   if (a === 'sheetload') { S.dbMsg = '불러오는 중…'; render(); await loadSheet(); if (S.items.length) { const n = applyBarcodes(); if (n) S.dbMsg += ` · 바코드 ${n}개 채움`; } return render(); }
-  if (a === 'dbstart') { const rows = S.db.rows.filter(r => (r.coll || '(컬렉션 없음)') === S.dbColl); S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:'', coll:'', qty:'', start:0, fromSheet:true})); S.mix = {}; S.sel = new Set(); if (S.brand === 'andover' && !S.coll && S.dbColl !== '(컬렉션 없음)') S.coll = S.dbColl; S.dbMsg = `${S.dbColl}: 품목 ${rows.length}개를 채웠습니다`; }
+  if (a === 'startcoll') { if (S.multi) { const c = b.dataset.c, L = S.multiSel || (S.multiSel = []), i = L.indexOf(c); i >= 0 ? L.splice(i, 1) : L.push(c); return render(); } startColl(b.dataset.c); return render(); }
+  if (a === 'multi') { S.multi = !S.multi; S.multiSel = []; return render(); }
+  if (a === 'multigo') { startColl(S.multiSel); return render(); }
+  if (a === 'allcolls') S.showAllColls = !S.showAllColls;
+  if (a === 'resetitems') { S.items = []; S.mix = {}; S.sel = new Set(); S.srcLabel = ''; S.msg = ''; S.pdfUrl = ''; S.fromPack = false; S.setupOpen = true; }
+  if (a === 'dbstart') { const rows = S.db.rows.filter(r => lab(r) === S.dbColl); S.items = rows.map(r => ({code:r.code, barcode:r.barcode, cartons:r.cartons || 0, po:'', coll:'', qty:'', start:0, fromSheet:true})); S.mix = {}; S.sel = new Set(); if (S.brand === 'andover' && !S.coll && rows[0] && rows[0].coll) S.coll = rows[0].coll; S.dbMsg = `${S.dbColl}: 품목 ${rows.length}개를 채웠습니다`; }
   if (a === 'pickcoll') { const c = S.pickColls[+b.dataset.i], items = S.allItems.filter(x => x.coll === c); S.coll = c; S.msg = ''; load(items); S.setupOpen = true; return render(); }
   if (a === 'dbcsv' || a === 'sheettpl') {
     const NL = '\n';
     const csv = a === 'sheettpl' ? 'COLLECTION,ITEM,BARCODE,CARTONS' + NL + 'SAMPLE COLLECTION,FQ-DEMO-24,' + bc('99887766550') + ',12' + NL
-      : 'ITEM,BARCODE,CARTONS' + NL + S.db.rows.filter(r => (r.coll || '(컬렉션 없음)') === S.dbColl).map(r => r.code + ',' + r.barcode + ',' + (r.cartons || '')).join(NL) + NL;
+      : 'ITEM,BARCODE,CARTONS' + NL + S.db.rows.filter(r => lab(r) === S.dbColl).map(r => r.code + ',' + r.barcode + ',' + (r.cartons || '')).join(NL) + NL;
     const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], {type:'text/csv'})); const x = document.createElement('a'); x.href = url;
     x.download = a === 'sheettpl' ? '바코드시트_양식.csv' : '카톤마크_' + S.dbColl.replace(/[\\/:*?"<>|]+/g, '_') + '.csv'; x.click(); return;
   }
   if (a === 'hundred') S.hundred = b.dataset.v === '1';
   if (a === 'blankno') { S.blankNo = b.dataset.v === '1'; S.pdfUrl = ''; S.toast = {text:S.blankNo ? '카톤 번호를 비워서 출력합니다 (매직으로 기입)' : '카톤 번호를 찍어서 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
-  if (a === 'mode') { S.mode = b.dataset.m; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
+  if (a === 'mode') { S.mode = b.dataset.m; localStorage.setItem('cm_mode', S.mode); S.srcLabel = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
   if (a === 'dllist') { if (!S.dlBusy) downloadList(); return; }
-  if (a === 'handoff') { if (!takeHandoff()) { S.msg = '패킹앱에서 보낸 작업을 읽지 못했습니다'; } return render(); }
-  if (a === 'setup') S.setupOpen = !S.setupOpen;
-  if (a === 'nobc') { S.noBc = !S.noBc; S.toast = {text:S.noBc ? '바코드 없이 출력합니다 (자리는 비워 둠)' : '바코드를 넣어 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
+  if (a === 'handoff') { if (!takeHandoff()) { S.msg = '패킹앱에서 보낸 작업을 읽지 못했습니다'; } else defaultSel(); return render(); }
+  if (a === 'setup') { if (S.setupOpen && S.items.length) { S.setupOpen = false; defaultSel(); } else S.setupOpen = true; if (!S.setupOpen) window.scrollTo({top:0}); }
+  if (a === 'nobc') { S.noBc = b.dataset.v ? b.dataset.v === '1' : !S.noBc; S.toast = {text:S.noBc ? '바코드 없이 출력합니다 (자리는 비워 둠)' : '바코드를 넣어 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
   if (a === 'demo') { S.po = S.po || 'TEST-5000'; if (S.brand === 'andover') S.coll = S.coll || 'SAMPLE COLLECTION BY TEST'; load(parseRows(parseCsv(demoOf()))); S.setupOpen = true; return render(); }
   if (a === 'tpl') { const url = URL.createObjectURL(new Blob(['﻿' + demoOf()], {type:'text/csv'})); const x = document.createElement('a'); x.href = url; x.download = `카톤마크_양식_${BRANDS[S.brand].name}_${S.mode === 'drop' ? '드롭십' : '본선적'}.csv`; x.click(); return; }
   // 번호표 선택
@@ -709,11 +751,13 @@ document.addEventListener('click', async e => {
   if (a === 'undo') { if (S.toast?.undo) { const set = doneSet(); S.toast.undo.forEach(n => set.delete(n)); saveDone(set); } S.toast = null; }
   render();
 });
+document.addEventListener('toggle', e => { const k = e.target?.dataset?.adv; if (k) S.advOpen = e.target.open ? k : (S.advOpen === k ? '' : S.advOpen); }, true);
 document.addEventListener('input', e => {
   const t = e.target, f = t.dataset.f; if (!f) return;
   if (f === 'sheetno') { S.sheet.no = +t.value || 0; return; }
   if (f === 'shea') { S.sheet.sel[t.dataset.i] = t.value.replace(/\D/g, ''); return; }
   if (f === 'sheetUrl') { S.sheetUrl = t.value; return; }
+  if (f === 'bc') { S.items[+t.dataset.i].barcode = t.value.replace(/[^\d]/g, ''); S.pdfUrl = ''; return; }
   if (f === 'cartons') { S.items[+t.dataset.i].cartons = Math.max(0, Math.round(+t.value) || 0); S.sel = new Set(); S.mix = {}; return; }
   if (f === 'start0') S.start0 = +t.value || BRANDS[S.brand].start0;
   else S[f] = t.value;
@@ -725,6 +769,11 @@ document.addEventListener('change', async e => {
   try { load(await readFile(e.target.files[0])); S.setupOpen = true; render(); } catch (err) { S.msg = '파일을 읽지 못했습니다: ' + err.message; render(); }
 });
 render();
+if (S.sheetUrl) {
+  if (!S.db) S.dbMsg = '바코드 목록을 불러오는 중…';
+  render();
+  loadSheet().then(() => { if (S.items.length) applyBarcodes(); render(); });
+}
 </script>
 </body>
 </html>
