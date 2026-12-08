@@ -2550,9 +2550,11 @@ document.addEventListener('click', async e => {
       (ent[k] || []).forEach(r => { for (let c = r.s; c <= r.e && c - r.s < 500; c++) m.set(c, (m.get(c) || 0) + (+r.ea || 0)); });
       if (m.size) items.push({code:it.kind, packs:[...m].sort((x, y) => x[0] - y[0]).map(([ct, ea]) => ({ct, ea}))}); });
     if (!items.length) return toast('카턴 번호가 정해진 품목이 없습니다');
-    try { localStorage.setItem('cm_handoff', JSON.stringify({v:1, t:Date.now(), buyer:job.buyer, label:BUYERS[job.buyer], po:job.po || '', items})); }
-    catch (_) { return toast('이 브라우저에서는 넘길 수 없습니다'); }
-    location.href = 'cartonmark.html'; return; }
+    const ho = {v:1, t:Date.now(), buyer:job.buyer, label:BUYERS[job.buyer], po:job.po || '', items};
+    try { localStorage.setItem('cm_handoff', JSON.stringify(ho)); } catch (_) {}   // 같은 저장 공간을 쓰면 이 값으로 넘어간다
+    // 저장 공간이 분리된 기기(설치형 앱·다른 프로필)에서도 되도록 주소 뒤(#h=)에도 같은 내용을 함께 싣는다 (짧은 키로 압축)
+    const compact = {v:1, t:ho.t, b:ho.buyer, l:ho.label, p:ho.po, i:items.map(x => [x.code, x.packs.map(q => [q.ct, q.ea])])};
+    location.href = 'cartonmark.html#h=' + encodeURIComponent(JSON.stringify(compact)); return; }
   if (a==='json') { const t = toJson(); try { await navigator.clipboard.writeText(t); toast('복사했습니다'); } catch (_) { prompt('길게 눌러 전체 복사하세요', t); } return; }
   if (!job) return;
   if (a === 'boxmgr') { sheetCt = b.dataset.ct ? +b.dataset.ct : job.boxes[box]; moving = -1; if (b.dataset.ct) box = Math.max(0, job.boxes.indexOf(+b.dataset.ct)); save(); return render(); }

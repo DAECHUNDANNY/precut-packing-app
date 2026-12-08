@@ -450,7 +450,14 @@ async function downloadList() {
   S.dlBusy = false; render();
 }
 // 패킹앱(같은 주소의 다른 페이지)이 localStorage 'cm_handoff' 에 남긴 작업: {v,t,buyer,label,po,items:[{code,packs:[{ct,ea}]}]}
-function readHandoff() { try { const h = JSON.parse(localStorage.getItem('cm_handoff') || 'null'); return h && h.v === 1 && Array.isArray(h.items) ? h : null; } catch (_) { return null; } }
+// 패킹앱이 주소 뒤(#h=…)에도 같은 내용을 실어 보낸다 — 두 앱의 저장 공간이 분리된 기기에서도 넘어오게 하는 두 번째 길
+let HO_URL = null;
+(function () { const m = /^#h=(.+)$/.exec(location.hash || ''); if (!m) return;
+  try { const o = JSON.parse(decodeURIComponent(m[1]));
+    if (o && o.v === 1 && Array.isArray(o.i)) { HO_URL = {v:1, t:o.t, buyer:o.b, label:o.l, po:o.p, items:o.i.map(([code, packs]) => ({code, packs:packs.map(([ct, ea]) => ({ct, ea}))}))};
+      try { localStorage.setItem('cm_handoff', JSON.stringify(HO_URL)); } catch (_) {} } } catch (_) {}
+  try { history.replaceState(history.state, '', location.pathname + location.search); } catch (_) {} })();
+function readHandoff() { if (HO_URL) return HO_URL; try { const h = JSON.parse(localStorage.getItem('cm_handoff') || 'null'); return h && h.v === 1 && Array.isArray(h.items) ? h : null; } catch (_) { return null; } }
 function handoffInfo() {
   const h = readHandoff(); if (!h) return null;
   const nos = new Set(h.items.flatMap(i => i.packs.map(p => p.ct))), d = new Date(h.t || 0);
