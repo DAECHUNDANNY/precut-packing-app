@@ -345,7 +345,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
       tags(si, 't').filter(t => t.parentNode.nodeName !== 'rPh').map(t => t.textContent).join('')) : [];
     const sheets = tags(wb, 'sheet').map(s => ({ name: s.getAttribute('name'), path: rels[s.getAttribute('r:id')] }));
     // 시트 이름의 날짜(26.12.04)로 최신순
-    const key = n => (n.match(/\d+/g) || []).slice(0, 3).map(x => x.padStart(2, '0')).join('');
+    const key = n => { const d = (n.match(/\d+/g) || []).slice(0, 3); if (d[0] && d[0].length === 4) d[0] = d[0].slice(2); return d.map(x => x.padStart(2, '0')).join(''); };
     sheets.sort((a, b) => key(b.name).localeCompare(key(a.name)));
 
     async function rows(sheet) {
@@ -1623,7 +1623,7 @@ function startJob(g, order) {
 function home() {
   const back = !!job;
   job = null; document.body.classList.remove('preview');
-  let h = header('프리컷 패킹리스트', false) + `<div class="tabs">${TABS.map(([k,v])=>`<button data-a="buyer" data-b="${k}" class="${k===buyer?'on':''}">${v}</button>`).join('')}</div><div class="pad">`;
+  let h = header('프리컷 패킹리스트', false) + `<div class="tabs">${TABS.map(([k,v])=>`<button data-a="buyer" data-b="${k}" class="${k===buyer?'on':''}">${v}</button>`).join('')}</div><div class="pad"><button class="cmhome" data-a="cmhome" style="width:100%;height:54px;margin:0 0 10px;border-radius:12px;border:2px solid #14213d;background:#fff;color:#14213d;font-size:17px;font-weight:800">🏷 카톤마크 라벨 출력 →</button>`;
   if (/KAKAOTALK/i.test(navigator.userAgent)) h += `<div class="warn"><b>카카오톡 안에서 열려 있어 파일 첨부가 안 될 수 있습니다.</b><div class="chips"><button data-a="chrome">크롬으로 열기</button></div></div>`;
   if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
   if (!canSave) h += '<div class="warn">이 방식으로 열면 작업이 저장되지 않습니다. 창을 닫기 전에 PDF 를 저장하세요.</div>';
@@ -2556,6 +2556,7 @@ document.addEventListener('click', async e => {
     // 저장 공간이 분리된 기기(설치형 앱·다른 프로필)에서도 되도록 주소 뒤(#h=)에도 같은 내용을 함께 싣는다 (짧은 키로 압축)
     const compact = {v:1, t:ho.t, b:ho.buyer, l:ho.label, p:ho.po, d:ho.drop ? 1 : 0, c:ho.cons, i:items.map(x => [x.code, x.packs.map(q => [q.ct, q.ea]), x.order, x.po, x.name])};
     location.href = 'cartonmark.html#h=' + encodeURIComponent(JSON.stringify(compact)); return; }
+  if (a==='cmhome') { location.href = 'cartonmark.html'; return; }
   if (a==='json') { const t = toJson(); try { await navigator.clipboard.writeText(t); toast('복사했습니다'); } catch (_) { prompt('길게 눌러 전체 복사하세요', t); } return; }
   if (!job) return;
   if (a === 'boxmgr') { sheetCt = b.dataset.ct ? +b.dataset.ct : job.boxes[box]; moving = -1; if (b.dataset.ct) box = Math.max(0, job.boxes.indexOf(+b.dataset.ct)); save(); return render(); }
