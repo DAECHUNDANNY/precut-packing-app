@@ -288,7 +288,6 @@ function pdropRiley(e) {                       // 참고본: 1006 RILEY TWO GREE
   const qs = e.blank ? '' : (total ? `${fmtN(total)} EA` : 'EA'), qy = rows.qty * Y; if (qs) ops.push({t:'text', x:234.2 * X - textW(qs, 16.9, false), y:qy, s:qs, size:16.9, bold:false});
   t(40.2, rows.ct, 'C/T NO :', 16.9, 44); if (no) t(190.4, rows.ct, String(no), 16.9, 40);      // C/T NO 는 다른 줄과 같은 왼쪽 위치(참고본의 한 칸 들여쓰기는 쓰지 않음)
   t(40.2, rows.made, 'MADE IN KOREA', 16.9, 80);
-  if (e.blank) ops.push({t:'rect', x:234.2 * X - 38, y:qy + 1.2, w:38, h:0.35}, {t:'rect', x:190.4 * X, y:rows.ct * Y + 1.2, w:30, h:0.35});
   const one = parts.length === 1 ? items[0] : null, bc = one ? normBarcode(one.barcode) : null;      // 믹스(품목이 둘 이상)면 바코드를 넣지 않는다
   if (one && !S.noBc && bc.digits.length >= 12) { if (bc.digits.length === 12) upcBlockOps(ops, 'riley', bc.digits, one.code, 90.0, 58.5); else barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9); }
   return ops;
@@ -333,7 +332,6 @@ function pdropAndover(e) {                     // 참고본: (1201) JN HARPER ·
   T(52.0, L.at.net, 'NET WEIGHT:', 13.4); TR(260.4, L.at.net, '19.50', 13.4); TR(333.7, L.at.net, 'KG', 13.4);
   T(52.0, L.at.ct, 'CARTON NUMBER:', 13.4); if (no) TR(333.5, L.at.ct, String(no), 14.6, true);
   T(52.1, L.at.made, 'COUNTRY OF ORIGIN: KOREA', 13.4, true);
-  if (e.blank) { const wl = 0.35; ops.push({t:'rect', x:X(150), y:Yb(L.at.total) + 1.2, w:X(260.4) - X(200), h:wl}, {t:'rect', x:X(215), y:Yb(L.at.ct) + 1.2, w:X(333.5) - X(215), h:wl}); }
   return ops;
 }
 function labelOps(brand, e) {
@@ -355,7 +353,6 @@ function labelOps(brand, e) {
     t(L, Y(rowY.qty), "Q'TY :", F, false, 24, 10, 1);   if (qty) t(35.1, Y(rowY.qty), qty, F, false, 38, 8, 1); t(75.9, Y(rowY.qty), 'EA', F, false, 14, 8, 1);
     t(L, Y(rowY.ct), 'C/T NO :', F, false, 30, 10, 1);
     const cx = L + textW('C/T NO : ', F, false); t(cx, Y(rowY.ct), no, F, true, 84 - cx, 9, 1);
-    if (e.blank) { ops.push({t:'rect', x:35.1, y:Y(rowY.qty) + 1.1, w:38, h:0.35}, {t:'rect', x:cx, y:Y(rowY.ct) + 1.1, w:84 - cx, h:0.35}); }
     t(L, Y(rowY.made), 'MADE IN KOREA', F, false, 70, 9, 1);
     if (showBc) { if (bc.digits.length === 12) upcBlockOps(ops, 'riley', bc.digits, it.code, 90.0, 58.5); else barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9); }
   } else {
@@ -375,7 +372,6 @@ function labelOps(brand, e) {
     T(52, 423.9, 'GROSS WEIGHT:', 13.4, false, 40, 7); TR(260.4, 423.9, '21', 13.4, false); TR(333.7, 423.9, 'KG', 13.4, false);
     T(52, 461.9, 'NET WEIGHT:', 13.4, false, 40, 7);   TR(260.4, 461.9, '19.50', 13.4, false); TR(333.7, 461.9, 'KG', 13.4, false);
     T(52, 499.8, 'CARTON NUMBER:', 13.4, false, 40, 7); if (no) TR(333.5, 499.8, String(no), 14.6, true);
-    if (e.blank) { ops.push({t:'rect', x:X(200), y:Yb(386.0) + 1.1, w:X(260.4) - X(200), h:0.35}, {t:'rect', x:X(215), y:Yb(499.8) + 1.1, w:X(333.5) - X(215), h:0.35}); }
     T(52.1, 537.7, 'COUNTRY OF ORIGIN: KOREA', 13.4, true, W2, 7);
   }
   return ops;
@@ -913,7 +909,7 @@ const blankEntries = () => Object.entries(S.blank?.n || {}).flatMap(([i, n]) => 
 function blankHtml() {
   const B = BRANDS[S.brand], ents = blankEntries(), labels = ents.length * B.copies;
   return `<div class="bsback" data-a="blankclose"></div><div class="sheet"><div class="sh-h"><b>✍ 수기용 빈 라벨</b><button class="g" data-a="blankclose">닫기</button></div>
-    <div style="font-size:15px;line-height:1.6;margin:4px 0 8px">PO 수량과 달라서 <b>카톤 번호</b>와 <b>EA 수량</b>을 손으로 써야 할 때 쓰는 라벨입니다. 이 두 칸만 <b>밑줄 빈칸</b>으로 나오고, 품목·PO·바코드는 그대로 찍힙니다.<br>품목별로 <b>카톤 수</b>를 넣으세요 (카톤 1개 = 라벨 ${B.copies}장).</div>
+    <div style="font-size:15px;line-height:1.6;margin:4px 0 8px">PO 수량과 달라서 <b>카톤 번호</b>와 <b>EA 수량</b>을 손으로 써야 할 때 쓰는 라벨입니다. 이 두 칸은 <b>비워서</b>(밑줄 없이) 나오고, 품목·PO·바코드는 그대로 찍힙니다.<br>품목별로 <b>카톤 수</b>를 넣으세요 (카톤 1개 = 라벨 ${B.copies}장).</div>
     <div class="ctbl">${S.items.map((it, i) => `<div class="crow"><span>${esc(it.code)}</span><input type="number" inputmode="numeric" data-f="blankn" data-i="${i}" value="${S.blank.n[i] || ''}" placeholder="카톤 수"></div>`).join('')}</div>
     <div class="sh-f" style="margin-top:10px"><span>라벨 <b>${labels}</b>장</span><button class="g" data-a="blankpdf" ${labels ? '' : 'disabled'}>PDF 저장</button><button class="p" data-a="blankprint" ${labels && labels <= 400 ? '' : 'disabled'}>인쇄하기</button></div></div>`;
 }
