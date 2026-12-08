@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>프리컷 카톤마크 (Zebra 테스트)</title>
+<title>프리컷 카톤마크</title>
+<meta name="theme-color" content="#14213d">
+<link rel="manifest" href="cm_manifest.webmanifest">
+<link rel="icon" href="cm_icon192.png">
+<link rel="apple-touch-icon" href="cm_icon192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="카톤마크">
 <style>
 *{box-sizing:border-box}
 body{margin:0;font-size:17px;line-height:1.45;font-family:system-ui,'맑은 고딕',sans-serif;background:#eef0f4;color:#14213d;-webkit-text-size-adjust:100%}
@@ -552,7 +558,7 @@ function render() {
         ${S.mode === 'main' ? `<label class="file" style="margin-top:10px">엑셀(.xlsx) 또는 CSV 파일로 시작<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label>` : ''}
         <div class="actions" style="margin-top:0"><button class="g" data-a="tpl">양식 받기(CSV)</button><button class="g" data-a="demo">샘플로 시험</button></div>
         ${S.mode === 'main' ? `<label class="sm">본사 바코드 시트 주소 (바뀐 경우에만)</label><div class="row2"><div style="flex:3"><input type="text" data-f="sheetUrl" value="${esc(S.sheetUrl)}"></div><div><button class="g" style="width:100%" data-a="sheetload">저장 후 불러오기</button></div></div>` : ''}
-        <small style="color:#667;display:block;margin-top:8px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small></details>`;
+        <details class="more" style="margin-top:10px"><summary>안드로이드 Zebra 출력 준비 (처음 한 번)</summary><small style="display:block;line-height:1.7;color:#445">1. 구글 플레이에서 <b>Zebra Print</b> 앱을 설치합니다 (안드로이드 10 이상).<br>2. 앱 첫 화면에서 <b>프린터 추가</b> → 블루투스(클래식)·USB·네트워크 중 하나로 연결합니다.<br>3. 프린터 옆 설정에서 용지 크기를 라벨 크기로 넣습니다 — 라일리 <b>150×100mm</b>, 앤도버 <b>100×150mm</b>. 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>.<br>4. 이 페이지에서 <b>PDF 저장</b> → <b>공유 → Zebra Print</b> (또는 <b>인쇄하기</b> → Zebra Print).<br>※ 앱의 매수는 1로 두세요. 라일리 4장·앤도버 2장은 이미 들어 있습니다.</small></details><small style="color:#667;display:block;margin-top:8px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small></details>`;
     } else {
       h += `<div class="card summ"><div>${S.srcLabel && S.mode === 'main' ? `<small style="color:#667">선택한 컬렉션</small><br><b>${esc(S.srcLabel)}</b> · 품목 ${S.items.length}개` : `불러온 <b>${S.items.length}</b>${S.mode === 'drop' ? '건' : '품목'}`}</div><button class="g" style="white-space:nowrap" data-a="resetitems">다시 고르기</button></div>`;
       if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
@@ -600,7 +606,7 @@ function render() {
   if (S.pdfUrl) h += `<div class="bsback" data-a="pdfclose"></div><div class="sheet"><div class="sh-h"><b>PDF 가 만들어졌습니다</b><button class="g" data-a="pdfclose">닫기</button></div>
       <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>
       <div class="actions"><a class="p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.pdfUrl}" download="${esc(S.pdfName)}">저장 / 열기</a><button class="p" style="background:#14213d" data-a="share">공유 → 프린터 앱</button></div>
-      <small style="display:block;margin-top:8px;color:#667">공유 목록에서 Zebra 프린트 앱을 고르거나, 저장한 PDF 를 열어 인쇄 → Zebra 프린터 → 용지 ${B.w}×${B.h}mm 를 선택하세요.</small></div>`;
+      <small style="display:block;margin-top:8px;color:#445;line-height:1.6">① <b>공유 → Zebra Print</b> 를 누르거나, ② 저장한 PDF 를 열어 <b>인쇄 → Zebra Print</b> 를 고르세요.<br>Zebra Print 앱 설정(처음 한 번): 용지 크기 <b>${B.w}×${B.h}mm</b> · 미디어 유형 <b>간격/노치</b> · 미디어 처리 <b>페이지에 맞추기</b>. 블루투스는 <b>클래식</b> 연결이어야 합니다.<br>앱의 <b>매수는 1</b> 로 두세요 (${B.copies}장은 PDF 에 이미 들어 있습니다).</small></div>`;
   if (S.toast) h += `<div class="toast">${esc(S.toast.text)}<button data-a="undo">되돌리기</button></div>`;
   const keep = document.activeElement?.dataset?.f;
   $('#app').innerHTML = h;
@@ -774,6 +780,7 @@ if (S.sheetUrl) {
   render();
   loadSheet().then(() => { if (S.items.length) applyBarcodes(); render(); });
 }
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('cm_sw.js', {scope:'./cartonmark.html'}).catch(() => {});
 </script>
 </body>
 </html>
