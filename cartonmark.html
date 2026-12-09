@@ -70,6 +70,7 @@ details.card.more{padding:6px 14px}
 .bsum{flex:1;font-size:15px;line-height:1.3;min-width:0}.bsum b{font-size:19px}.bsum .redo{display:block;color:#b44000;font-size:11px}
 .bar .g{height:54px;padding:0 12px;font-size:16px}.bar .p{height:54px;padding:0 18px;font-size:19px}
 .bsback{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20}
+.rdrow{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #eef0f4;flex-wrap:wrap}.rdrow input{width:104px;height:52px;font-size:24px;font-weight:800;text-align:center;border:2px solid #cdd3df;border-radius:10px}.rdrow input.rdbad{border-color:#c8102e;background:#fff0f2}.rdrow .ns{display:flex;gap:6px;flex:1;min-width:190px}.rdrow .ns button{flex:1;min-height:52px;border:2px solid #cdd3df;background:#fff;border-radius:10px;font-weight:800;font-size:20px;color:#14213d}.rdrow .ns button.on{background:#e8590c;color:#fff;border-color:#e8590c}.rdrow .st{flex:1 0 100%;font-size:13px;color:#667;min-height:16px}.rdrow .st.bad{color:#c8102e;font-weight:700}.redobtn{color:#c0390b!important;border-color:#e8590c!important}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-height:88vh;overflow:auto;background:#fff;border-radius:18px 18px 0 0;padding:14px 14px calc(18px + env(safe-area-inset-bottom));z-index:21;box-shadow:0 -6px 24px rgba(0,0,0,.3);max-width:760px;margin:0 auto}
 .sh-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.sh-h b{font-size:20px}
 .mrow{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #eef0f4}.mrow input{width:96px;height:44px;flex:none}
@@ -322,11 +323,12 @@ function pdropAndover(e) {                     // 참고본: (1201) JN HARPER ·
   const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (yoff + yr * k) * PT, S1 = (sz) => sz * k;
   const T = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
   const TR = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr) - textW(str, S1(size), !!bold), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
-  T(52.6, L.at.name, cn.l1, 17.2, true); if (!cn.noAF) T(52.6, L.at.af, 'ANDOVER FABRICS INC', 17.2, true);
+  const fitSz = (str, xr, base, bold, minK) => { const room = B.w - X(xr) - 7, w = textW(str, S1(base), bold); return w > room ? Math.max(base * room / w, base * minK) : base; };   // 라벨 오른쪽 끝에서 7mm 안쪽에 들어오게 글자 크기를 줄인다
+  T(52.6, L.at.name, cn.l1, fitSz(cn.l1, 52.6, 17.2, true, 0.5), true); if (!cn.noAF) T(52.6, L.at.af, 'ANDOVER FABRICS INC', 17.2, true);
   T(52.0, L.at.style, 'STYLE: A', 13.4);
   const drawWrap = (w, yr) => { ops.push({t:'text', x:X(51.7), y:Yb(yr), s:w.pref, size:w.size, bold:false}); w.ls.forEach((ln, i) => ops.push({t:'text', x:X(51.7) + w.pw, y:Yb(yr + i * (w === L.cat ? 17.8 : 16.4)), s:ln, size:w.size, bold:false})); };
   drawWrap(L.cat, L.at.cat); if (L.col) drawWrap(L.col, L.at.col);
-  T(52.0, L.at.item, 'ITEM: WOVEN FABRIC 100% COTTON', 13.4); T(52.0, L.at.po, 'PO:', 13.4); T(85.6, L.at.po, pos, 13.4);
+  T(52.0, L.at.item, 'ITEM: WOVEN FABRIC 100% COTTON', 13.4); T(52.0, L.at.po, 'PO:', 13.4); T(85.6, L.at.po, pos, fitSz(pos, 85.6, 13.4, false, 0.5));
   T(52.0, L.at.total, 'TOTAL:', 13.4); if (!e.blank) TR(260.4, L.at.total, total ? fmtN(total) : '', 13.4); TR(333.7, L.at.total, 'EA', 13.4);
   T(52.0, L.at.gross, 'GROSS WEIGHT:', 13.4); TR(260.4, L.at.gross, '21', 13.4); TR(333.7, L.at.gross, 'KG', 13.4);
   T(52.0, L.at.net, 'NET WEIGHT:', 13.4); TR(260.4, L.at.net, '19.50', 13.4); TR(333.7, L.at.net, 'KG', 13.4);
@@ -391,7 +393,7 @@ function buildPdf(brand, entries) {
   const add = s => { parts.push(s); len += s.length; };
   const obj = (n, s) => { offs[n] = len; add(`${n} 0 obj\n${s}\nendobj\n`); };
   const pages = [];
-  entries.forEach(e => { for (let c = 0; c < B.copies; c++) pages.push(e); });
+  entries.forEach(e => { for (let c = 0; c < (e.copies || B.copies); c++) pages.push(e); });
   const nPages = pages.length, pageObj = i => 5 + i * 2, contObj = i => 6 + i * 2;
   add('%PDF-1.4\n');
   obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
@@ -700,7 +702,7 @@ function render() {
     const cut = S.items.filter(it => labelOps(S.brand, {no:N.last || 1, item:it, ea:''}).trunc);
     if (cut.length) h += `<div class="warn">글자가 너무 길어 일부가 ...로 줄여 찍힙니다: ${cut.map(x => esc(x.code)).join(', ')}</div>`;
     // 2. 번호표
-    h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button>${S.mode === 'drop' ? '' : '<button data-a="editopen">✏ 번호 고치기</button>'}${S.mode === 'drop' ? '' : `<button data-a="blankopen">✍ 수기용 빈 라벨</button><button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
+    h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button><button data-a="redo" class="redobtn">🔁 낱장만 다시 뽑기</button>${S.mode === 'drop' ? '' : '<button data-a="editopen">✏ 번호 고치기</button>'}${S.mode === 'drop' ? '' : `<button data-a="blankopen">✍ 수기용 빈 라벨</button><button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
       <div class="row2" style="margin:6px 0"><div style="flex:3"><input type="text" data-f="selq" value="${esc(S.selq || '')}" placeholder="번호로 선택 — 예: 5001-5020, 5150"></div><div><button class="g" style="width:100%;height:52px" data-a="selapply">선택</button></div></div>
       ${isEd() ? '<div class="edbar">✏ 번호를 직접 고쳤습니다 — 패킹리스트와 달라졌는지 한 번 더 확인하세요.</div>' : ''}
       ${S.mode === 'drop' ? '' : (S.blankNo || S.noBc ? `<div class="hintbar">${S.blankNo ? '카톤 번호는 비워서 출력' : ''}${S.blankNo && S.noBc ? ' · ' : ''}${S.noBc ? '바코드는 빼고 출력' : ''} (바꾸려면 위의 [설정 변경] → 인쇄 옵션)</div>` : '')}
@@ -723,11 +725,13 @@ function render() {
   if (S.sheet) h += sheetHtml(N);
   if (S.blank && !S.pdfUrl) h += blankHtml();
   if (S.pick && !S.pdfUrl) h += pickHtml(N);
+  if (S.rd && !S.pdfUrl) h += rdHtml(N);
   if (S.edit && !S.pdfUrl) h += editHtml(N);
   if (S.resume) h += resumeHtml(S.resume);
   if (S.pdfUrl) h += `<div class="bsback" data-a="pdfclose"></div><div class="sheet"><div class="sh-h"><b>PDF 가 만들어졌습니다</b><button class="g" data-a="pdfclose">닫기</button></div>
       <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>
       <div class="actions"><a class="p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.pdfUrl}" download="${esc(S.pdfName)}">저장 / 열기</a><button class="p" style="background:#14213d" data-a="share">공유 → 프린터 앱</button></div>
+      <button class="g redobtn" style="width:100%;margin-top:8px;min-height:48px" data-a="redo">🔁 낱장만 다시 뽑기</button>
       <small style="display:block;margin-top:8px;color:#445;line-height:1.6">① <b>공유 → Zebra Print</b> 를 누르거나, ② 저장한 PDF 를 열어 <b>인쇄 → Zebra Print</b> 를 고르세요.<br>Zebra Print 앱 설정(처음 한 번): 용지 크기 <b>${B.w}×${B.h}mm</b> · 미디어 유형 <b>간격/노치</b> · 미디어 처리 <b>페이지에 맞추기</b>. 블루투스는 <b>클래식</b> 연결이어야 합니다.<br>앱의 <b>매수는 1</b> 로 두세요 (${B.copies}장은 PDF 에 이미 들어 있습니다).</small></div>`;
   if (S.toast) h += `<div class="toast${S.pdfUrl || S.sheet ? ' top' : ''}">${esc(S.toast.text)}<button data-a="undo">되돌리기</button></div>`;
   const keep = document.activeElement?.dataset?.f;
@@ -777,6 +781,30 @@ function editHtml(N) {
     <div style="font-size:15px;line-height:1.6;margin:2px 0 8px">출력하기 전에 번호가 맞는지 보고, 틀린 구간은 <b>새 시작 번호</b>를 넣으세요. 구간 전체가 그 번호부터 차례로 바뀝니다. 이미 있는 번호가 되면 <b>믹스(한 박스 여러 품목)</b>로 합쳐집니다.</div>
     <div class="ctbl" style="max-height:46vh">${GR.map(g => `<div style="padding:6px 10px;background:#f4f6fa;font-weight:800">${esc(S.items[g.idx] ? S.items[g.idx].code : '추가 카톤')}</div>` + g.runs.map(r => `<div class="erow"><div class="en"><b>${r.s === r.e ? r.s : r.s + ' ~ ' + r.e}</b><small>${r.cs.length}카톤${r.cs.some(c => c.mix) ? ' · 믹스 포함' : ''}</small></div><span style="color:#667">→</span><input type="number" inputmode="numeric" data-f="renum" data-s="${r.s}" data-e="${r.e}" value="${v[r.s] ?? r.s}"></div>`).join('')).join('')}</div>
     <div class="sh-f" style="margin-top:10px"><span>바꾼 구간 <b>${Object.keys(v).filter(k => +v[k] && +v[k] !== +k).length}</b>개</span><button class="p" data-a="editapply">번호 바꾸기</button></div></div>`;
+}
+function rdState(N) {
+  const B = BRANDS[S.brand];
+  return S.rd.rows.map(r => { const no = parseInt(r.no, 10) || 0; return {r, no, c: no ? N.cartons.find(x => x.no === no) : null, n: Math.min(Math.max(+r.n || 1, 1), B.copies)}; });
+}
+const rdEntries = N => rdState(N).filter(x => x.c).flatMap(x => entriesOf(x.c).map(e => ({...e, copies: x.n})));
+const rdLabels = ents => ents.reduce((n, e) => n + e.copies, 0);
+const rdStatus = x => x.c ? '#' + x.no + (x.c.mix ? ' · 믹스 ' + x.c.parts.length + '종 (품목마다 같은 장수)' : '') : (x.r.no ? '이 작업에 없는 번호입니다' : '');
+function rdHtml(N) {
+  const B = BRANDS[S.brand], st = rdState(N), lb = rdLabels(rdEntries(N));
+  const last = (S.lastNos || []).filter(no => N.cartons.some(c => c.no === no)).slice(0, 24);
+  return `<div class="bsback" data-a="rdclose"></div><div class="sheet"><div class="sh-h"><b>🔁 낱장만 다시 뽑기</b><button class="g" data-a="rdclose">닫기</button></div>
+    <div style="font-size:15px;line-height:1.6;margin:2px 0 8px"><b>번호</b>를 넣고 <b>더 필요한 장수</b>만 고르세요. 이미 나온 라벨은 그대로 쓰고, 부족한 만큼만 다시 나옵니다. (한 카톤은 최대 ${B.copies}장)</div>
+    ${last.length ? `<div style="font-size:13px;color:#445;margin:4px 0 2px">방금 뽑은 번호 — 눌러서 추가</div><div class="chips" style="max-height:18vh;overflow:auto">${last.map(no => `<button data-a="rdadd" data-no="${no}">${no}</button>`).join('')}</div>` : ''}
+    <div style="max-height:34vh;overflow:auto">${st.map((x, i) => `<div class="rdrow"><input data-f="rdno" data-i="${i}" inputmode="numeric" pattern="[0-9]*" placeholder="번호" value="${esc(x.r.no)}" class="${x.r.no && !x.c ? 'rdbad' : ''}"><div class="ns">${Array.from({length:B.copies}, (_, k) => `<button data-a="rdn" data-i="${i}" data-v="${k + 1}" class="${x.n === k + 1 ? 'on' : ''}">${k + 1}장</button>`).join('')}</div><button class="g" data-a="rddel" data-i="${i}" aria-label="이 줄 지우기">✕</button><div class="st${x.r.no && !x.c ? ' bad' : ''}" id="rdst${i}">${esc(rdStatus(x))}</div></div>`).join('')}</div>
+    <button class="g" style="width:100%;margin-top:6px" data-a="rdaddrow">＋ 다른 번호 추가</button>
+    <div class="sh-f"><span class="rdsum">라벨 <b>${lb}</b>장</span><button class="g" data-a="rdpdf" ${lb ? '' : 'disabled'}>PDF 저장</button><button class="p" data-a="rdprint" ${lb && lb <= 400 ? '' : 'disabled'}>인쇄하기</button></div></div>`;
+}
+function rdRefresh() {
+  const N = numbering(), st = rdState(N), lb = rdLabels(rdEntries(N));
+  st.forEach((x, i) => { const el = document.getElementById('rdst' + i), inp = document.querySelector(`[data-f=rdno][data-i="${i}"]`);
+    if (el) { el.textContent = rdStatus(x); el.classList.toggle('bad', !!x.r.no && !x.c); } if (inp) inp.classList.toggle('rdbad', !!x.r.no && !x.c); });
+  const sum = document.querySelector('.rdsum b'); if (sum) sum.textContent = lb;
+  const p = document.querySelector('[data-a=rdpdf]'), q = document.querySelector('[data-a=rdprint]'); if (p) p.disabled = !lb; if (q) q.disabled = !(lb && lb <= 400);
 }
 function materialize() {                       // 모든 카톤을 번호별 목록(S.mix)으로 풀어 번호를 자유롭게 바꿀 수 있게 한다
   if (isEd()) return;
@@ -880,6 +908,7 @@ function resumeHtml(r) {
 function onBack() {
   if (S.resume) return;
   if (S.pdfUrl) { URL.revokeObjectURL(S.pdfUrl); S.pdfUrl = ''; return render(); }
+  if (S.rd) { S.rd = null; return render(); }
   if (S.blank) { S.blank = null; return render(); }
   if (S.pick) { S.pick = null; return render(); }
   if (S.edit) { S.edit = null; return render(); }
@@ -923,7 +952,7 @@ function startTest(brand) {
 }
 function markDone(list) {
   const set = doneSet(), added = list.map(c => c.no).filter(n => !set.has(n));
-  list.forEach(c => set.add(c.no)); saveDone(set);
+  list.forEach(c => set.add(c.no)); saveDone(set); S.lastNos = list.map(c => c.no);
   S.sel = new Set();
   S.toast = {text:`${list.length}카톤 출력 표시 (✓)`, undo:added}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 7000);
 }
@@ -1026,6 +1055,30 @@ document.addEventListener('click', async e => {
     S.toast = {text:`#${sh.no} 에 ${list.length + (own !== undefined ? 1 : 0)}종 — 같은 번호로 출력됩니다`, undo:null};
     clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 5000);
   }
+  if (a === 'redo') {
+    if (S.pdfUrl) { URL.revokeObjectURL(S.pdfUrl); S.pdfUrl = ''; }
+    const lastOk = (S.lastNos || []).filter(no => N.cartons.some(c => c.no === no));
+    S.rd = {rows:[{no:lastOk.length === 1 ? String(lastOk[0]) : '', n:1}]}; S.pick = null; render();
+    setTimeout(() => { const el = document.querySelector('[data-f=rdno]'); if (el && !el.value) el.focus(); }, 60); return;
+  }
+  if (a === 'rdclose') { S.rd = null; return render(); }
+  if (a === 'rdn') { S.rd.rows[+b.dataset.i].n = +b.dataset.v; return render(); }
+  if (a === 'rdadd') { const no = b.dataset.no, rows = S.rd.rows; if (!rows.some(r => String(r.no) === no)) { if (rows.length === 1 && !rows[0].no) rows[0] = {no, n:1}; else rows.push({no, n:1}); } return render(); }
+  if (a === 'rdaddrow') { S.rd.rows.push({no:'', n:1}); render(); setTimeout(() => { const els = document.querySelectorAll('[data-f=rdno]'); els[els.length - 1]?.focus(); }, 60); return; }
+  if (a === 'rddel') { S.rd.rows.splice(+b.dataset.i, 1); if (!S.rd.rows.length) S.rd.rows.push({no:'', n:1}); return render(); }
+  if (a === 'rdpdf' || a === 'rdprint') {
+    const B = BRANDS[S.brand], ents = rdEntries(N), lb = rdLabels(ents); if (!ents.length) return;
+    const nos = [...new Set(ents.map(e => e.no))];
+    if (a === 'rdprint') {
+      $('#printArea').innerHTML = ents.map(en => Array.from({length:en.copies}, () => svgOf(S.brand, en)).join('')).join('');
+      let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
+      st.textContent = `@page{size:${B.w}mm ${B.h}mm;margin:0}`;
+      S.rd = null; render(); setTimeout(() => print(), 150); return;
+    }
+    const blob = buildPdf(S.brand, ents);
+    S.pdfUrl = URL.createObjectURL(blob); S.pdfBlob = blob; S.pdfLabels = lb;
+    S.pdfName = `카톤마크_${B.name}_재출력_${nos.slice(0, 4).join('-')}${nos.length > 4 ? '_외' : ''}.pdf`; S.rd = null;
+  }
   // 출력
   if (a === 'pdf' || a === 'print') {
     const list = chosen(N), B = BRANDS[S.brand]; if (!list.length) { S.toast = {text:'선택된 카톤이 없습니다 — [전부 선택]을 눌러 주세요', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 4000); return render(); }
@@ -1057,6 +1110,7 @@ document.addEventListener('toggle', e => { const k = e.target?.dataset?.adv; if 
 document.addEventListener('input', e => {
   const t = e.target, f = t.dataset.f; if (!f) return; schedSave();
   if (f === 'blankn') { S.blank.n[t.dataset.i] = Math.max(0, Math.round(+t.value) || 0); const Bk = BRANDS[S.brand], lb = blankEntries().length * Bk.copies, sf = document.querySelector('.sh-f'); if (sf) { sf.querySelector('span b').textContent = lb; sf.querySelector('[data-a=blankpdf]').disabled = !lb; sf.querySelector('[data-a=blankprint]').disabled = !(lb && lb <= 400); } return; }
+  if (f === 'rdno') { S.rd.rows[+t.dataset.i].no = t.value.replace(/[^0-9]/g, ''); if (t.value !== S.rd.rows[+t.dataset.i].no) t.value = S.rd.rows[+t.dataset.i].no; rdRefresh(); return; }
   if (f === 'cons') { S.cons = t.value; return; }
   if (f === 'pickq') { S.pickq = t.value; return; }
   if (f === 'selq') { S.selq = t.value; return; }
