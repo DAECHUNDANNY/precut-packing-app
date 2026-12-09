@@ -15,7 +15,7 @@
 body{margin:0;font-size:17px;line-height:1.45;font-family:system-ui,'맑은 고딕',sans-serif;background:#eef0f4;color:#14213d;-webkit-text-size-adjust:100%}
 header{background:#14213d;color:#fff;padding:14px 16px;position:relative}
 header h1{margin:0;font-size:18px}header small{color:#b9c3dc}
-.pad{padding:12px;max-width:760px;margin:0 auto}
+.pad{padding:12px;max-width:min(1100px,100%);margin:0 auto}
 .card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px}
 .card h2{margin:0 0 10px;font-size:19px}
 .card h2 i{font-style:normal;display:inline-block;width:24px;height:24px;line-height:24px;text-align:center;border-radius:50%;background:#14213d;color:#fff;font-size:14px;margin-right:8px}
@@ -33,7 +33,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{padding:6px 4px;b
 td.no{font-weight:800;white-space:nowrap}
 .warn{background:#fff1f0;border:2px solid #f3b4ae;border-radius:10px;padding:10px 12px;font-size:15px;margin-top:8px;line-height:1.5}
 .ok{background:#eaf7ee;border-radius:10px;padding:10px 12px;font-size:15px;margin-top:8px}
-.collist{display:grid;gap:8px}.coll{display:flex;justify-content:space-between;align-items:center;gap:8px;border:2px solid #14213d;background:#fff;border-radius:12px;min-height:60px;padding:8px 14px;font-size:18px;color:#14213d;text-align:left}.coll small{color:#667;font-size:14px;white-space:nowrap}.coll:active{background:#e6ebf7}.coll.on{background:#e6ebf7;border-color:#e8590c}button.g.on{background:#14213d;color:#fff}
+.collist{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}.coll{display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:2px;border:2px solid #14213d;background:#fff;border-radius:12px;min-height:60px;padding:8px 14px;font-size:18px;color:#14213d;text-align:left;width:100%;overflow-wrap:anywhere}.coll b{line-height:1.3}.coll small{color:#667;font-size:14px;line-height:1.35}.coll:active{background:#e6ebf7}.coll.on{background:#e6ebf7;border-color:#e8590c}button.g.on{background:#14213d;color:#fff}
 .more summary{font-weight:800;font-size:16px;padding:8px 0;color:#445}
 details.card.more{padding:6px 14px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.chips button{border:2px solid #cdd3df;background:#fff;border-radius:10px;min-height:40px;padding:0 10px;font-weight:700;font-size:14px;color:#14213d}.chips button.on{background:#14213d;color:#fff;border-color:#14213d}
@@ -280,7 +280,7 @@ function pdropRiley(e) {                       // 참고본: 1006 RILEY TWO GREE
   const B = BRANDS.riley, ops = [], parts = e.parts, items = parts.map(p => p.item), cn = pdConsignee(e.cons, 'riley');
   const Y = 100 / 105 * PT, X = PT;                                  // 참고본 칸(105mm 높이) → 라벨(100mm 높이)
   const t = (xr, yr, str, size, maxW) => putText(ops, xr * X, yr * Y, str, size, false, maxW || (B.w - xr * X - 6), 8, 1);
-  const pos = pdUniq(items.map(i => { const po = i.po || S.po; return po ? (i.coll ? `${po}-${i.coll}` : po) : ''; })).join(', ');
+  const pos = pdUniq(items.map(i => String(i.po || S.po || '').trim() || String(i.coll || '').trim())).join(', ');   // 드롭십 PO NO = 받는 곳·구좌별 PO 만 쉼표로 (실제 케이스마크: 'PO NO : 30924JN, 30994'). 그룹명은 붙이지 않는다. PO 가 비었을 때만 그룹명
   const itemTxt = pdUniq(items.map(i => riAbbr(i.code))).join(', '), total = pdTotal(parts), no = (S.blankNo || e.blank) ? '' : e.no;
   const rows = cn.noRBD ? {name:39.2, po:85.8, item:132.9, qty:172.7, ct:233.8, made:273.7} : {name:39.2, rbd:69.6, po:108.0, item:155.1, qty:194.9, ct:233.8, made:273.7};
   t(40.2, rows.name, cn.l1, 16.9); if (rows.rbd) t(40.0, rows.rbd, 'RILEY BLAKE DESIGNS', 15.6);
@@ -672,7 +672,7 @@ function render() {
         if (S.db) {
           h += `<div class="ok" style="margin:0 0 8px">${esc(S.dbMsg || '바코드 목록 준비됨')}</div>`;
           const grp = S.brand === 'riley' && !S.multi && !S.showAllColls && !S.perOrd ? (() => { const m = new Map(); list.forEach(c => { const rows = S.db.rows.filter(r => lab(r) === c), k = rows[0].coll || c; if (!m.has(k)) m.set(k, {k, labs:[], ords:[], n:0}); const g = m.get(k); g.labs.push(c); if (rows[0].ord) g.ords.push(rows[0].ord); g.n += rows.length; }); return [...m.values()]; })() : null;
-          if (grp && grp.length) h += `<div class="collist">${grp.map(g => `<button class="coll" data-a="startgroup" data-c="${esc(g.labs.join('|'))}"><b>${esc(g.ords.join(' · ') || g.k)}</b><small>${esc(g.k)} · 구좌 ${g.labs.length}개 · 품목 ${g.n}개 · PO NO ${esc(g.k)}</small></button>`).join('')}</div><div style="font-size:13px;color:#667;margin:6px 0">구좌가 여러 개(본염·디지털·대폭 등)인 컬렉션은 한 번에 묶여서 시작합니다. 구좌 하나만 필요하면 아래 [구좌별로 보기]를 누르세요.</div>`;
+          if (grp && grp.length) h += `<div class="collist">${grp.map(g => `<button class="coll" data-a="startgroup" data-c="${esc(g.labs.join('|'))}"><b>${esc(g.ords.join(' · ') || g.k)}</b><small>PO NO ${esc(g.k)}<br>구좌 ${g.labs.length}개 · 품목 ${g.n}개</small></button>`).join('')}</div><div style="font-size:13px;color:#667;margin:6px 0">구좌가 여러 개(본염·디지털·대폭 등)인 컬렉션은 한 번에 묶여서 시작합니다. 구좌 하나만 필요하면 아래 [구좌별로 보기]를 누르세요.</div>`;
           else h += list.length ? `<div class="collist">${list.map(c => { const n = S.db.rows.filter(r => lab(r) === c).length; const on = S.multi && (S.multiSel || []).includes(c); return `<button class="coll${on ? ' on' : ''}" data-a="startcoll" data-c="${esc(c)}"><b>${S.multi ? (on ? '✔ ' : '☐ ') : ''}${esc(c)}</b><small>품목 ${n}개</small></button>`; }).join('')}</div>` : '<div class="warn">이 브랜드의 컬렉션이 없습니다. 아래 [전체 보기]를 눌러 보세요.</div>';
           h += `<div class="actions" style="margin-top:8px"><button class="g${S.multi ? ' on' : ''}" data-a="multi">${S.multi ? '합치기 취소' : '오더 여러 개 합치기'}</button>${S.multi && (S.multiSel || []).length ? `<button class="p" data-a="multigo">${S.multiSel.length}개 오더로 시작 →</button>` : ''}${S.brand === 'riley' && !S.multi ? `<button class="g${S.perOrd ? ' on' : ''}" data-a="perord">${S.perOrd ? '컬렉션별로 보기' : '구좌별로 보기'}</button>` : ''}<button class="g" data-a="allcolls">${S.showAllColls ? '이 브랜드만 보기' : '전체 컬렉션 보기'}</button><button class="g" data-a="sheetload">다시 불러오기</button></div>`;
         } else {
