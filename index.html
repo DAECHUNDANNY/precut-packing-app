@@ -1221,6 +1221,24 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     return {bytes:xlsx(sheets), warnings};
   }
 
+  // 합본(40FT)은 SR 에서 시트를 나눠 쓴다: 앤도버는 구좌마다 한 시트, 라일리는 같은 PO(컬렉션)끼리 한 시트. 드롭십은 한 시트.
+  function split(job) {
+    if (job.drop || !job.orders || job.orders.length < 2) return [job];
+    const groups = [];
+    for (const o of job.orders) {
+      const key = job.buyer === 'riley' ? (job.info[o]?.po || '') : o;
+      let gr = groups.find(x => x.key === key); if (!gr) groups.push(gr = {key, orders:[]});
+      gr.orders.push(o);
+    }
+    if (groups.length < 2) return [job];
+    const out = groups.map(gr => ({...job, orders:gr.orders, info:Object.fromEntries(gr.orders.map(o => [o, job.info[o] || {po:'', name:''}])), lines:[]}));
+    for (const x of job.lines) {
+      const os = ordersIn(x.order), hit = out.find(j => j.orders.some(o => os.includes(o))) || out[0];
+      hit.lines.push(x);
+    }
+    return out.filter(j => j.lines.length);
+  }
+
   // job = {buyer:'andover'|'riley', drop, orders:[…], info:{오더:{po,name}}, lines:[{order, kind, s, e, ea, mix}]}
   function make(job) {
     const warnings = [];
@@ -1237,7 +1255,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     return {bytes:xlsx([out.sheet]), sheet:out.sheet, cartons:out.cartons, units:out.units, warnings};
   }
 
-  g.Packing = {zip, make, book, ordersIn, draw};
+  g.Packing = {zip, make, book, split, ordersIn, draw};
 })(typeof window !== 'undefined' ? window : globalThis);
 </script>
 <script>
@@ -2269,7 +2287,7 @@ async function exportFiles() {
   let notes = [...failed];
   if (hasPacking() && csv) {
     try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
-      const made = Packing.make(packingJob()); notes.push(...made.warnings);
+      const pj = packingJob(), parts = Packing.split(pj), made = parts.length > 1 ? Packing.book(parts) : Packing.make(pj); notes.push(...made.warnings);   // 합본은 SR 처럼 시트를 나눈다
       const name = base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.xlsx';
       files.push(new File([made.bytes], name, {type:XLSX_TYPE}));
     } catch (e) { notes.push('PACKING LIST 엑셀을 만들지 못했습니다: ' + e.message); }
