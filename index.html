@@ -1568,7 +1568,7 @@ function pushToCombo(src, combos) {            // 구좌 → 합본
       if (!all.length) { raw[p].forEach(x => { if (p !== o) return; const t = cj.items.find(i => i.order === p && i.kind === x.it.kind); if (t) { t.rows = null; t.ea = ''; } }); return; }
       const min = Math.min(...all.map(r => +r.s)), max = Math.max(...all.map(r => +(r.e || r.s))), off = top ? nextHundred(top) - min : 0;
       cj.offBy[p] = off;
-      raw[p].forEach(x => { const t = cj.items.find(i => i.order === p && i.kind === x.it.kind); if (!t) return; if (x.rows.length || p === o) { t.rows = shiftRows(x.rows, off); if (p === o && +x.it.full) t.full = x.it.full; } });
+      raw[p].forEach(x => { const t = cj.items.find(i => i.order === p && i.kind === x.it.kind); if (!t) return; if (x.rows.length) { t.rows = shiftRows(x.rows, off); if (p === o && +x.it.full) t.full = x.it.full; } else if (p === o) { t.rows = null; t.ea = ''; } });
       top = max + off;
     });
     const inf = cj.info[o] ||= {po:'', name:''}; if (!inf.po && src.po) inf.po = src.po; if (!inf.name && src.name) inf.name = src.name;
@@ -1666,7 +1666,7 @@ function shipLine(g) {
   const s = Weekly.ship(g);
   return `<em class="ship ${s.soon ? 'soon' : ''}">${s.date ? `출고 <strong>${s.date}</strong><i>${s.left}</i>` : '출고일 미정'}${s.how ? `<small>${esc(s.how)}</small>` : ''}</em>`;
 }
-const header = (title, back) => `<header>${back?`<button data-a="home" aria-label="뒤로">←</button>`:''}<h1>${title}</h1><button data-a="reload" aria-label="새 리스트 불러오기">⟳</button></header>`;
+const header = (title, back) => `<header>${back?`<button data-a="home" aria-label="뒤로">←</button>`:''}<h1>${title}</h1><button data-a="refresh" aria-label="새로고침" style="width:auto;padding:0 14px;font-size:15px;font-weight:700;white-space:nowrap">↻ 새로고침</button></header>`;
 const fileButton = text => `<label class="primary" style="display:flex;align-items:center;justify-content:center;margin-top:8px">${text}<input id="file" type="file" multiple hidden></label>`;
 const banner = () => job.changes?.length ? `<div class="card warn"><b>주간 리스트가 바뀌었습니다</b><br>${job.changes.map(esc).join('<br>')}<div class="chips"><button data-a="seen">확인했습니다</button></div></div>` : '';
 
@@ -1697,6 +1697,7 @@ function home() {
   if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
   if (!canSave) h += '<div class="warn">이 방식으로 열면 작업이 저장되지 않습니다. 창을 닫기 전에 PDF 를 저장하세요.</div>';
   const mine = Object.values(jobs).filter(j => j.buyer === buyer);
+  if (mine.length) h += `<div class="card" style="border:2px solid #1d6b3a;margin:0 0 10px"><div style="font-weight:800;font-size:17px;margin-bottom:8px">📂 저장된 작업 · 이어서 하기</div><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(jobName(j))}</b>${j.ship ? shipLine(j.ship) : ''}<span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div></div>`;
   h += filesCard();
   if (!book) h += '';
   else {
@@ -1725,7 +1726,6 @@ function home() {
       : `<button class="ghost" data-a="pickon" style="width:100%;margin-bottom:8px">＋ 여러 건 골라 한 컨테이너로 묶기</button>`;
   }
   h += `<button class="ghost" data-a="blank" style="width:100%">리스트에 없는 건 직접 만들기</button>`;
-  if (mine.length) h += `<label class="sm">저장된 작업</label><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(jobName(j))}</b>${j.ship ? shipLine(j.ship) : ''}<span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div>`;
   h += `<details class="card" ${lastError ? 'open' : ''}><summary>첨부가 안 될 때 · 버전 ${VER}</summary>${diag()}</details>`;
   $('#app').innerHTML = h + '</div>';
   if (back) scrollTo(0, homeY);
@@ -2225,12 +2225,8 @@ async function formImages() {
 }
 // PDF 에 담는 순서: 수기형태 -> 신규 양식 -> PACKING LIST. 하나가 안 만들어져도 나머지는 담는다
 async function documentParts() {
-  const parts = [{name:'수기형태', images:await pageImages()}], failed = [];
-  if (hasPacking() && entries().list.some(l => l.length)) {
-    try { parts.push({name:'신규 양식', images:toImages(await formImages())}); } catch (e) { failed.push('PDF 에 신규 양식을 넣지 못했습니다: ' + e.message); }
-    try { parts.push({name:'PACKING LIST', images:toImages(Packing.draw(Packing.make(packingJob()).sheet))}); } catch (e) { failed.push('PDF 에 PACKING LIST 를 넣지 못했습니다: ' + e.message); }
-  }
-  return {parts, failed};
+  // 신규 양식·PACKING LIST 그림은 더 이상 넣지 않는다 (공장 수기 패킹리스트 PDF + SR 용 엑셀만 보낸다)
+  return {parts:[{name:'패킹리스트', images:await pageImages()}], failed:[]};
 }
 // 장마다 그림 한 장을 A4 에 꽉 채운 PDF
 // data = 본사 변환용 CSV. PDF 주석 줄로 넣으면 보이는 내용은 그대로이고 파일 하나만 보내면 된다
@@ -2270,14 +2266,12 @@ async function exportFiles() {
   const {parts, failed} = await documentParts(), images = parts.flatMap(p => p.images);
   const csv = resultCsv();
   const files = [new File([buildPdf(images, csv)], base + '.pdf', {type:'application/pdf'})];
-  if (csv) files.push(new File([csv], base.replace('프리컷패킹리스트', '본사변환용') + '.csv', {type:'text/csv'}));
   let notes = [...failed];
   if (hasPacking() && csv) {
     try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
       const made = Packing.make(packingJob()); notes.push(...made.warnings);
       const name = base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.xlsx';
-      files.push(new File([made.bytes], name, {type:XLSX_TYPE}),
-        new File([excelHtml(made.bytes, name, made.warnings)], base.replace('프리컷패킹리스트', '엑셀받기') + '.html', {type:'text/html'}));
+      files.push(new File([made.bytes], name, {type:XLSX_TYPE}));
     } catch (e) { notes.push('PACKING LIST 엑셀을 만들지 못했습니다: ' + e.message); }
   }
   const {stop} = check();
@@ -2319,13 +2313,14 @@ async function shareFiles() {
       if (navigator.userActivation && !navigator.userActivation.isActive) return shareHelp('<b>[카톡으로 보내기]</b> 를 한 번 더 눌러 주세요.');
     }
   }
-  const files = ready.filter(f => /\.(pdf|html)$/.test(f.name));     // PDF, 엑셀받기 HTML
+  const entries = await Promise.all(ready.map(async f => [f.name, new Uint8Array(await f.arrayBuffer())]));
+  const files = [new File([Packing.zip(entries)], ready[0].name.replace(/\.pdf$/, '.zip'), {type:'application/zip'})];     // 수기 패킹리스트 PDF + PRECUT PACKING LIST 엑셀 → ZIP 하나
   let why = navigator.share ? '이 브라우저는 파일 공유를 받지 않습니다' : '이 브라우저에는 공유 기능이 없습니다';
   if (navigator.canShare?.({files})) {
     try {
       await navigator.share({files});
       step(3);
-      shareHelp('보냈습니다. 카톡 대화방에 ' + (files[1] ? 'PDF 와 엑셀받기 파일 <b>두 개</b>가' : 'PDF 가') + ' 있는지 확인해 주세요.');
+      shareHelp('보냈습니다. 카톡 대화방에 ZIP 파일 <b>1개</b>(수기 패킹리스트 PDF + 엑셀)가 있는지 확인해 주세요.');
       return;
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -2334,7 +2329,7 @@ async function shareFiles() {
     }
   }
   download(files);
-  shareHelp(`파일을 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${files.map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
+  shareHelp(`파일을 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 이 ZIP 을 보내 주세요.<br><b>${files.map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
 }
 // 안내는 사라지지 않게 (현장에서 캡처해 보낼 수 있도록)
 function shareHelp(html) {
@@ -2511,7 +2506,7 @@ function reviewHtml() {
   const ea = data.blocks.reduce((s, b) => s + Sheet.sumEA(b.lines), 0);
   let h = `<div class="rsum"><div><small>총 카턴</small><b>${total}</b>${data.acc ? `<small>+ 부자재 ${data.acc}</small>` : ''}</div><div><small>총 수량 EA</small><b>${ea.toLocaleString()}</b></div><div class="${done === all ? 'ok' : ''}"><small>확인</small><b>${done}/${all}</b></div></div>
     <div class="rhead">${esc([data.buyer, data.orders, data.collection, data.po ? 'PO ' + data.po : ''].filter(Boolean).join(' · '))}</div>
-    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '수기 패킹리스트'], ...(hasPacking() ? [['form', '신규 양식']] : [])].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
+    <div class="rtabs">${[['check', '품목별'], ['box', '박스 번호순'], ['paper', '패킹리스트 미리보기']].map(([k, t]) => `<button data-v="${k}" class="${view === k ? 'on' : ''}">${t}</button>`).join('')}</div>`;
   if (view === 'paper' || view === 'form') return h + '<div class="paper" id="paper"><p>그림을 만드는 중…</p></div>';
   if (view === 'box') {
     const boxes = new Map();
@@ -2596,6 +2591,7 @@ document.addEventListener('click', async e => {
   if (a==='chrome') { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); return; }
   if (a==='buyer') { picking = null; buyer = b.dataset.b; ls.set(KEY+'-buyer', {v:buyer}); await pickWeek(); return home(); }
   if (a==='reload') return reload();
+  if (a==='refresh') return refreshApp();
   if (a==='open') return startJob(groups[+b.dataset.g], b.dataset.o);
   if (a==='combo') { const g = groups[+b.dataset.g]; return startJob(g, ordersOf(g)); }
   if (a==='pickon') { picking = []; return home(); }
@@ -2741,6 +2737,18 @@ function store(mode, value, key = 'weekly') {
         const q = mode==='put' ? s.put(value, key) : s.get(key); q.onsuccess = () => done(q.result); q.onerror = () => done(null); };
     } catch (_) { done(null); }
   });
+}
+// 새로고침: 게시된 최신 앱으로 바꾸고 다시 연다 (저장된 작업·불러온 주간 리스트는 그대로)
+async function refreshApp() {
+  toast('최신 버전을 확인합니다…');
+  try {
+    const ok = navigator.onLine !== false && (await fetch(location.pathname, {cache:'no-store'})).ok;     // 인터넷이 될 때만 옛 파일을 비운다 (안 되면 그냥 다시 열기)
+    if (ok) {
+      await Promise.all((await navigator.serviceWorker?.getRegistrations?.() || []).map(r => r.update().catch(() => {})));
+      await Promise.all((await caches.keys()).map(k => caches.delete(k)));
+    } else toast('인터넷이 안 되어 화면만 다시 엽니다');
+  } catch (_) {}
+  location.reload();
 }
 async function reload() {
   const r = location.protocol.startsWith('http') ? await Weekly.fromServer() : null;
