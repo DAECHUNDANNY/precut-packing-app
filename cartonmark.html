@@ -526,6 +526,34 @@ function guideHtml() {
     <div class="actions" style="margin-top:12px"><button class="g" data-a="guidego">패킹 없이 시작 (카톤 수만 입력 · 빈칸 출력)</button><button class="g" data-a="guideback">← 다른 구좌</button></div>
     <small style="color:#667;display:block;margin-top:8px;line-height:1.5">빈칸 출력은 EA·C/T NO 를 비워 손으로 쓰는 라벨입니다. 현장에서는 패킹을 먼저 등록한 뒤 출력하는 것을 권장합니다.</small></div>`;
 }
+// 드롭십: 패킹앱이 가진 주간 리스트(같은 주소의 저장 공간)에서 드롭십 건의 구좌·출고예정일을 읽어 와, 누르면 패킹리스트 앱의 그 건으로 이동
+function idbGet(key) { return new Promise(done => { try { const o = indexedDB.open('precut', 1); o.onupgradeneeded = () => o.result.createObjectStore('f'); o.onerror = () => done(null);
+  o.onsuccess = () => { try { const q = o.result.transaction('f', 'readonly').objectStore('f').get(key); q.onsuccess = () => done(q.result); q.onerror = () => done(null); } catch (_) { done(null); } }; } catch (_) { done(null); } }); }
+const whoLabel = l => String(l || '').replace(/ANDOVER|RILEY|MAKOWER( UK)?|TRENDFULL?A|앤도버|라일리|마코워|드롭십/gi, '').trim();
+async function loadDropList() {
+  S.dropLoading = true;
+  try {
+    let book = null; const r = location.protocol.startsWith('http') ? await Weekly.fromServer() : null;
+    if (r) book = r.book; else { const sv = await idbGet('weekly'); if (sv && sv.buf) book = await Weekly.open(sv.buf); }
+    if (!book) { S.dropList = []; S.dropErr = '이 기기에 주간 프리컷 리스트가 없습니다. 패킹리스트 앱에서 리스트를 한 번 첨부한 뒤 다시 오세요.'; }
+    else {
+      const list = [];
+      for (const sh of book.sheets.slice(0, 4)) for (const g of await book.groups(sh)) if (g.drop) list.push({sheet:sh, buyer:g.buyer === 'makower' ? 'andover' : g.buyer, label:g.label, dest:g.dest, orders:[...new Set(g.rows.map(x => x.order))], ship:Weekly.ship(g), key:Weekly.shipKey(g)});
+      list.sort((x, y) => x.key.localeCompare(y.key)); S.dropList = list; S.dropErr = '';
+    }
+  } catch (e) { S.dropList = []; S.dropErr = '주간 리스트를 읽지 못했습니다: ' + e.message; }
+  S.dropLoading = false; render();
+}
+function dropListHtml() {
+  if (!S.dropList && !S.dropLoading) loadDropList();
+  const mine = (S.dropList || []).filter(x => x.buyer === S.brand);
+  let h = `<div class="card" style="border:2px solid #1d6b3a"><h2><i>2</i>출고 예정 드롭십 (${BRANDS[S.brand].name})</h2><div style="font-size:14px;color:#556;margin-bottom:8px;line-height:1.6">건을 누르면 <b>패킹리스트 앱</b>의 그 건이 열립니다. 카톤 번호·수량을 등록한 뒤 [카톤마크 보내기]를 누르면 라벨이 바로 만들어집니다.</div>`;
+  if (S.dropLoading && !S.dropList) h += '<div class="ok">주간 리스트를 읽는 중…</div>';
+  else if (S.dropErr) h += `<div class="warn">${esc(S.dropErr)}</div><div class="actions"><button class="p" data-a="guidepackhome">📋 패킹리스트 앱 열기 →</button></div>`;
+  else if (!mine.length) h += `<div class="warn">${BRANDS[S.brand].name} 드롭십 건이 주간 리스트에 없습니다.</div><div class="actions"><button class="g" data-a="guidepackhome">📋 패킹리스트 앱 열기</button></div>`;
+  else h += `<div class="collist">${mine.map(x => { const i = S.dropList.indexOf(x), s = x.ship; return `<button class="coll" data-a="godrop" data-i="${i}" style="${s.past ? 'opacity:.55' : ''}"><b>${esc(whoLabel(x.label) || x.dest)}</b><small>구좌 ${esc(x.orders.join(' · '))}<br>출고예정 <b>${s.date ? esc(s.date) + ' ' + esc(s.left) : '미정'}</b>${s.how ? ' · ' + esc(s.how) : ''}<br>${esc(x.dest)}</small></button>`; }).join('')}</div>`;
+  return h + '</div>';
+}
 function defaultSel() { const N = numbering(), d = doneSet(); S.sel = new Set(N.cartons.filter(c => !d.has(c.no)).map(c => c.no)); }
 async function loadSheet() {
   const url = sheetCsvUrl(S.sheetUrl);
@@ -710,7 +738,8 @@ function render() {
         }
       } else {
         const man = S.man || [], mi = (f, ph, w) => `<input type="text" data-f="mf_${f}" value="${esc(S['mf_' + f] || '')}" placeholder="${ph}" style="${w ? 'width:' + w : ''}">`;
-        h += `<div class="card"><h2><i>2</i>직접 입력하거나 파일을 고르세요</h2>
+        h += dropListHtml();
+        h += `<div class="card"><h2><i>3</i>또는 직접 입력하거나 파일을 고르세요</h2>
           <div class="row2"><div><label class="sm">BUYER (2GZ · JN · NUTEX · ADV · MAKOWER)</label>${mi('buyer', '예: 2GZ')}</div><div><label class="sm">PO</label>${mi('po', 'PO 번호')}</div></div>
           <div class="row2"><div><label class="sm">DSN(패턴)</label>${mi('pattern', '예: 10001')}</div><div><label class="sm">COLOR</label>${mi('color', '예: NAVY')}</div></div>
           <div class="row2"><div><label class="sm">PCS</label><input type="number" inputmode="numeric" data-f="mf_pcs" value="${esc(S.mf_pcs || '')}"></div><div><label class="sm">총 YDS(MTS)</label><input type="number" inputmode="decimal" data-f="mf_yds" value="${esc(S.mf_yds || '')}"></div><div><label class="sm">카톤 수</label><input type="number" inputmode="numeric" data-f="mf_cartons" value="${esc(S.mf_cartons || '')}"></div></div>
@@ -1038,6 +1067,8 @@ document.addEventListener('click', async e => {
   if (a === 'startcoll') { if (S.multi) { const c = b.dataset.c, L = S.multiSel || (S.multiSel = []), i = L.indexOf(c); i >= 0 ? L.splice(i, 1) : L.push(c); return render(); } if (S.mode === 'main' && !S.test) { S.guide = [b.dataset.c]; return render(); } startColl(b.dataset.c); return render(); }
   if (a === 'startgroup') { if (S.mode === 'main' && !S.test) { S.guide = b.dataset.c.split('|'); return render(); } startColl(b.dataset.c.split('|')); return render(); }
   if (a === 'guideback') { S.guide = null; return render(); }
+  if (a === 'godrop') { const x = (S.dropList || [])[+b.dataset.i]; if (x) location.href = 'index.html#cmdrop=' + encodeURIComponent(JSON.stringify({s:x.sheet, b:x.buyer, l:x.label, o:x.orders})); return; }
+  if (a === 'guidepackhome') { location.href = 'index.html'; return; }
   if (a === 'guidepack') { location.href = 'index.html#cmorder=' + encodeURIComponent(guideOrders().join(',')); return; }
   if (a === 'guidego') { const g = S.guide; S.guide = null; startColl(g); return render(); }
   if (a === 'perord') { S.perOrd = !S.perOrd; return render(); }
@@ -1193,11 +1224,18 @@ document.addEventListener('change', async e => {
   try { load(await readFile(e.target.files[0])); S.setupOpen = true; render(); } catch (err) { S.msg = '파일을 읽지 못했습니다: ' + err.message; render(); }
 });
 { const tm = /^#test=(riley|andover)$/.exec(location.hash || ''); if (tm) startTest(tm[1]); else { const r = readSession(); if (r && !handoffInfo()) S.resume = r; } }   // 패킹앱에서 새 작업이 넘어왔으면 그게 우선(이어하기 창이 가리지 않게)
+// 패킹앱에서 [카톤마크 보내기]로 넘어왔으면 버튼을 한 번 더 누르게 하지 않고 바로 출력 직전 화면(카톤 선택)까지 연다
+const autoHO = !!HO_URL && !S.test;
+if (autoHO && takeHandoff()) { defaultSel(); S.resume = null; S.msg = ''; }
 render();
 if (S.sheetUrl) {
   if (!S.db) S.dbMsg = '바코드 목록을 불러오는 중…';
   render();
-  loadSheet().then(() => { if (S.items.length) applyBarcodes(); render(); });
+  loadSheet().then(() => {
+    if (autoHO && S.fromPack) { const keep = S.sel; takeHandoff(); S.sel = keep.size ? keep : (defaultSel(), S.sel); }   // 시트를 새로 받았으면 바코드·PO 를 다시 채운다 (고른 카톤은 유지)
+    else if (S.items.length) applyBarcodes();
+    render();
+  });
 }
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('cm_sw.js', {scope:'./cartonmark.html'}).catch(() => {});
 </script>

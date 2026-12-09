@@ -1436,7 +1436,7 @@ let jobs = ls.get(KEY), memory = ls.get(KEY+'-full');   // 작업 / 직접 고�
 let book=null, bookName='', week='', groups=[], buyer=TABS.some(([k]) => k === ls.get(KEY+'-buyer').v) ? ls.get(KEY+'-buyer').v : 'andover';     // 마지막에 본 바이어
 let job=null, tab=0, box=0;
 
-const save = () => { if (job) { jobs[job.id] = job; ls.set(KEY, jobs); } };
+const save = () => { if (job) { jobs[job.id] = job; try { linkSync(job); } catch (e) { console.warn('연동 실패', e); } ls.set(KEY, jobs); } };
 // undo 를 주면 [되돌리기] 버튼을 붙이고 더 오래 띄운다
 const toast = (m, undo) => { const t=$('#toast'); t.textContent=m; t.style.display='block'; clearTimeout(t._h);
   if (undo) { const b=document.createElement('button'); b.type='button'; b.textContent='되돌리기'; b.onclick=()=>{ t.style.display='none'; undo(); }; t.append(b); }
@@ -1542,7 +1542,73 @@ function importPre(j) {
   });
   if (j.buyer === 'riley') { const a = Object.values(j.accBy).reduce((x, y) => x + y, 0); if (a) j.acc = a; }
   if (n) { j.pre = true; j.preSeen = false; }
+  j.offBy = {}; { let t2 = 0; j.orders.forEach(o => { const rs = j.items.filter(i => i.order === o).flatMap(i => (i.rows || []).filter(r => r.s && r.ea)); if (!rs.length) return;
+    const mn = Math.min(...rs.map(r => +r.s)), mx = Math.max(...rs.map(r => +(r.e || r.s))), sr = srcFor(j.buyer, o), sa = sr ? preRows(sr).flatMap(x => x.rows) : [], bm = sa.length ? Math.min(...sa.map(r => +r.s)) : mn; j.offBy[o] = mn - bm; t2 = Math.max(t2, mx); }); }
+  sigAll(j);
   return n;
+}
+// ---------- 구좌 ↔ 컨테이너 합본 양방향 연동 ----------
+// 한 구좌에 패킹을 등록하면 그 구좌가 들어 있는 합본에도, 합본에서 등록하면 구좌별 작업에도 같은 수치가 저장된다.
+// 합본의 번호는 구좌마다 100 단위로 이어 붙이므로 구좌별 번호와의 차이를 합본의 offBy 에 기억한다.
+const packSig = (j, p) => JSON.stringify(j.items.filter(it => !p || it.order === p).map(it => [it.order, it.kind, it.rows ? it.rows.filter(r => r.s && r.ea).map(r => [+r.s, +(r.e || r.s), +r.ea, r.mix ? 1 : 0]) : [+it.ea || 0, +it.full || 0, +it.start || 0, +it.join || 0]]));
+const hasAny = j => j.items.some(hasPre);
+const nextHundred = n => Math.floor((n - 1) / 100 + 1) * 100 + 1;
+const linkable = j => j && !j.drop && j.mode !== 'pack' && COMBO.includes(j.buyer);
+const shiftRows = (rows, d) => rows.map(r => ({...r, s:+r.s + d, e:r.e === '' || r.e == null ? '' : +r.e + d, ea:+r.ea}));
+function sigAll(cj) { cj.sigBy = Object.fromEntries(cj.orders.map(p => [p, packSig(cj, p)])); cj.sig = packSig(cj); }
+function pushToCombo(src, combos) {            // 구좌 → 합본
+  const o = src.order, mine = preRows(src);
+  combos.forEach(cj => {
+    cj.offBy ||= {}; cj.accBy ||= {};
+    const cur = preRows(cj), raw = {};
+    cj.orders.forEach(p => { raw[p] = p === o ? mine.map(x => ({it:x.it, rows:x.rows})) : cur.filter(x => x.it.order === p).map(x => ({it:x.it, rows:shiftRows(x.rows, -(cj.offBy[p] || 0))})); });
+    let top = 0;
+    cj.orders.forEach(p => {
+      const all = raw[p].flatMap(x => x.rows);
+      if (!all.length) { raw[p].forEach(x => { if (p !== o) return; const t = cj.items.find(i => i.order === p && i.kind === x.it.kind); if (t) { t.rows = null; t.ea = ''; } }); return; }
+      const min = Math.min(...all.map(r => +r.s)), max = Math.max(...all.map(r => +(r.e || r.s))), off = top ? nextHundred(top) - min : 0;
+      cj.offBy[p] = off;
+      raw[p].forEach(x => { const t = cj.items.find(i => i.order === p && i.kind === x.it.kind); if (!t) return; if (x.rows.length || p === o) { t.rows = shiftRows(x.rows, off); if (p === o && +x.it.full) t.full = x.it.full; } });
+      top = max + off;
+    });
+    const inf = cj.info[o] ||= {po:'', name:''}; if (!inf.po && src.po) inf.po = src.po; if (!inf.name && src.name) inf.name = src.name;
+    if (src.acc) cj.accBy[o] = src.acc;
+    if (cj.buyer === 'riley') { const a = Object.values(cj.accBy).reduce((x, y) => x + y, 0); if (a) cj.acc = a; }
+    sigAll(cj); jobs[cj.id] = cj;
+  });
+  return combos.length;
+}
+function pushToOrder(cj, p) {                  // 합본 → 구좌
+  const mine = preRows(cj).filter(x => x.it.order === p), all = mine.flatMap(x => x.rows);
+  let t = Object.values(jobs).filter(x => linkable(x) && !x.orders && x.buyer === cj.buyer && x.order === p).at(-1);
+  if (!t) { if (!all.length) return 0; const g = groups.find(x => tabOf(x) === cj.buyer && !x.drop && x.rows.some(r => r.order === p)); if (!g) return 0; t = fillInfo(build(g, p)); }
+  if (!all.length && !hasAny(t)) return 0;
+  cj.offBy ||= {};
+  const tAll = preRows(t).flatMap(x => x.rows), base = tAll.length ? Math.min(...tAll.map(r => +r.s)) : (+t.start0 || 1001);
+  if (cj.offBy[p] === undefined) cj.offBy[p] = all.length ? Math.min(...all.map(r => +r.s)) - base : 0;
+  const off = cj.offBy[p];
+  mine.forEach(x => { const it = t.items.find(i => i.order === p && i.kind === x.it.kind); if (!it) return;
+    if (x.rows.length) { it.rows = shiftRows(x.rows, -off); if (+x.it.full) it.full = x.it.full; } else { it.rows = null; it.ea = ''; } });
+  const inf = (cj.info || {})[p]; if (inf) { if (!t.po && inf.po) t.po = inf.po; if (!t.name && inf.name) t.name = inf.name; }
+  t.sig = packSig(t); jobs[t.id] = t;
+  return 1;
+}
+let linkMsg = 0;
+function linkSync(j) {
+  if (!linkable(j) || (!j.order && !j.orders)) return;
+  let n = 0;
+  if (j.orders) {
+    j.sigBy ||= {};
+    j.orders.forEach(p => { const s = packSig(j, p), was = j.sigBy[p]; if (s === was) return; j.sigBy[p] = s;
+      if (was === undefined && !j.items.some(it => it.order === p && hasPre(it))) return;
+      n += pushToOrder(j, p); });
+    j.sig = packSig(j);
+  } else {
+    const s = packSig(j), was = j.sig; if (s === was) return; j.sig = s;
+    if (was === undefined && !hasAny(j)) return;
+    n = pushToCombo(j, Object.values(jobs).filter(x => x.id !== j.id && linkable(x) && x.orders && x.buyer === j.buyer && x.orders.includes(j.order)));
+  }
+  if (n && Date.now() - linkMsg > 4000) { linkMsg = Date.now(); setTimeout(() => toast(j.orders ? '구좌별 작업에도 같은 수치를 저장했습니다' : '이 구좌가 들어 있는 합본에도 같은 수치를 저장했습니다'), 0); }
 }
 function openJob(g, order) {
   const now = build(g, order);
@@ -2637,7 +2703,19 @@ async function pickWeek() {      // 고른 바이어 건이 있는 가장 최근
 }
 // 카톤마크 앱에서 구좌를 고르고 넘어온 경우(#cmorder=DCU-1533,DCUD-1534): 그 구좌를 바로 열어 패킹 등록을 이어서 하게 한다
 let wantOrders = (() => { const m = /cmorder=([^&]+)/.exec(location.hash || ''); if (!m) return []; try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} return decodeURIComponent(m[1]).split(',').map(x => x.trim().toUpperCase()).filter(Boolean); })();
+// 카톤마크 드롭십 화면에서 건을 누르고 넘어온 경우(#cmdrop={s:주차,b:바이어,l:라벨,o:[오더…]}): 그 드롭십 작업을 바로 연다
+let wantDrop = (() => { const m = /cmdrop=([^&]+)/.exec(location.hash || ''); if (!m) return null; try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} try { const o = JSON.parse(decodeURIComponent(m[1])); return o && o.l ? o : null; } catch (_) { return null; } })();
+async function openWantedDrop() {
+  const w = wantDrop; wantDrop = null;
+  const ords = w.o || [], sheets = [w.s, ...book.sheets.filter(x => x !== w.s)].filter(s => book.sheets.includes(s)).slice(0, 17);
+  for (const sh of sheets) {
+    const gs = await book.groups(sh), g = gs.find(x => x.drop && tabOf(x) === w.b && x.label === w.l && ords.every(o => x.rows.some(r => r.order === o)));
+    if (g) { buyer = w.b; week = sh; groups = gs; ls.set(KEY + '-buyer', {v:buyer}); await weekInfo(); startJob(g, ordersOf(g).join(', ')); toast('카톤마크에서 고른 드롭십입니다 — 패킹(카톤 번호)을 등록하세요'); return true; }
+  }
+  toast('주간 리스트에서 해당 드롭십을 찾지 못했습니다'); return false;
+}
 async function openWanted() {
+  if (wantDrop && book) return openWantedDrop();
   if (!wantOrders.length || !book) return false;
   const want = wantOrders; wantOrders = [];
   const has = (x, b) => tabOf(x) === b && !x.drop && x.rows.some(r => want.includes(String(r.order).toUpperCase()));
@@ -2676,7 +2754,7 @@ async function start() {
   const saved = await store('get');
   if (saved) await useBook(await Weekly.open(saved.buf), saved.name);
   await takeShared();
-  if (wantOrders.length && !book) toast('주간 리스트를 첨부하면 카톤마크에서 고른 구좌가 자동으로 열립니다');
+  if ((wantOrders.length || wantDrop) && !book) toast('주간 리스트를 첨부하면 카톤마크에서 고른 구좌가 자동으로 열립니다');
 }
 start();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.register('cm_sw.js', {scope:'./cartonmark.html'})).catch(() => {});   // 카톤마크 화면도 미리 받아 둬서 인터넷 없이 열리게
