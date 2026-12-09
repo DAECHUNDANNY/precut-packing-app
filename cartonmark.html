@@ -554,6 +554,13 @@ function dropListHtml() {
   else h += `<div class="collist">${mine.map(x => { const i = S.dropList.indexOf(x), s = x.ship; return `<button class="coll" data-a="godrop" data-i="${i}" style="${s.past ? 'opacity:.55' : ''}"><b>${esc(whoLabel(x.label) || x.dest)}</b><small>구좌 ${esc(x.orders.join(' · '))}<br>출고예정 <b>${s.date ? esc(s.date) + ' ' + esc(s.left) : '미정'}</b>${s.how ? ' · ' + esc(s.how) : ''}<br>${esc(x.dest)}</small></button>`; }).join('')}</div>`;
   return h + '</div>';
 }
+// 복사본 방식에서 카톤 하나짜리 PDF (프린터 앱 복사본을 라일리 4 / 앤도버 2 로 지정하면 같은 카톤이 연달아 나온다)
+function seqPdf() {
+  const N = numbering(), B = BRANDS[S.brand], c = N.byNo.get(S.seq.cs[S.seq.i]); if (!c) return;
+  const ents = entriesOf(c); if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl);
+  S.pdfBlob = buildPdf(S.brand, ents.map(e => ({...e, copies:1}))); S.pdfUrl = URL.createObjectURL(S.pdfBlob);
+  S.pdfLabels = ents.length; S.pdfWasOnce = true; S.pdfName = `카톤마크_${B.name}_${c.no}.pdf`; markDone([c]);
+}
 function defaultSel() { const N = numbering(), d = doneSet(); S.sel = new Set(N.cartons.filter(c => !d.has(c.no)).map(c => c.no)); }
 async function loadSheet() {
   const url = sheetCsvUrl(S.sheetUrl);
@@ -806,8 +813,8 @@ function render() {
   if (S.rd && !S.pdfUrl) h += rdHtml(N);
   if (S.edit && !S.pdfUrl) h += editHtml(N);
   if (S.resume) h += resumeHtml(S.resume);
-  if (S.pdfUrl) h += `<div class="bsback" data-a="pdfclose"></div><div class="sheet"><div class="sh-h"><b>PDF 가 만들어졌습니다</b><button class="g" data-a="pdfclose">닫기</button></div>
-      <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>${S.pdfWasOnce ? `<div class="warn" style="margin:0 0 10px">⚠ 라벨 1장씩만 들어 있습니다. 프린터 앱 인쇄 창에서 <b>매수를 ${B.copies}</b>(앤도버는 2)로 지정하세요.</div>` : ''}
+  if (S.pdfUrl) h += `<div class="bsback" data-a="pdfclose"></div><div class="sheet"><div class="sh-h"><b>${S.seq ? `카톤 #${S.seq.cs[S.seq.i]} · ${S.seq.i + 1}/${S.seq.cs.length}` : 'PDF 가 만들어졌습니다'}</b><button class="g" data-a="pdfclose">닫기</button></div>
+      <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>${S.pdfWasOnce ? `<div class="warn" style="margin:0 0 10px">⚠ 이 카톤 1장만 들어 있습니다. 프린터 앱 인쇄 창에서 <b>복사본(매수)을 ${B.copies}</b> 로 지정하세요.${S.seq ? '<br>다 뽑으면 [다음 카톤 →]을 누르세요 — 같은 카톤이 연달아 나옵니다.' : ''}</div>` : ''}${S.seq ? `<div class="actions" style="margin:0 0 8px"><button class="g" data-a="seqprev" ${S.seq.i ? '' : 'disabled'}>← 이전 카톤</button><button class="p" data-a="seqnext" ${S.seq.i < S.seq.cs.length - 1 ? '' : 'disabled'}>다음 카톤 →</button></div>` : ''}
       <div class="actions"><a class="p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.pdfUrl}" download="${esc(S.pdfName)}">저장 / 열기</a><button class="p" style="background:#14213d" data-a="share">공유 → 프린터 앱</button></div>
       <button class="g redobtn" style="width:100%;margin-top:8px;min-height:48px" data-a="redo">🔁 낱장만 다시 뽑기</button>
       <small style="display:block;margin-top:8px;color:#445;line-height:1.6">① <b>공유 → Zebra Print</b> 를 누르거나, ② 저장한 PDF 를 열어 <b>인쇄 → Zebra Print</b> 를 고르세요.<br>Zebra Print 앱 설정(처음 한 번): 용지 크기 <b>${B.pw}×${B.ph}mm</b> · 미디어 유형 <b>간격/노치</b> · 미디어 처리 <b>페이지에 맞추기</b>. 블루투스는 <b>클래식</b> 연결이어야 합니다.<br>앱의 <b>매수는 1</b> 로 두세요 (${B.copies}장은 PDF 에 이미 들어 있습니다).</small></div>`;
@@ -1185,13 +1192,16 @@ document.addEventListener('click', async e => {
       markDone(list); render();
       setTimeout(() => print(), 150); return;
     }
+    if (S.pdfOnce && list.length > 1) { S.seq = {cs:list.map(c => c.no), i:0}; seqPdf(); return render(); }   // 복사본 방식: 카톤 하나씩 (같은 카톤이 연달아 나오게)
+    S.seq = null;
     const once = !!S.pdfOnce, blob = buildPdf(S.brand, once ? ents.map(e => ({...e, copies:1})) : ents), nums = list.map(c => c.no);   // once: 라벨당 1장만 담은 PDF (매수는 프린터 앱에서) — 블루투스 전송 속도 시험용
     if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl);
     S.pdfUrl = URL.createObjectURL(blob); S.pdfBlob = blob; S.pdfLabels = ents.length * (once ? 1 : B.copies); S.pdfWasOnce = once;
     S.pdfName = `카톤마크_${B.name}_${Math.min(...nums)}-${Math.max(...nums)}.pdf`;
     markDone(list);
   }
-  if (a === 'pdfclose') { if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl); S.pdfUrl = ''; }
+  if (a === 'pdfclose') { if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl); S.pdfUrl = ''; S.seq = null; }
+  if ((a === 'seqnext' || a === 'seqprev') && S.seq) { S.seq.i = Math.max(0, Math.min(S.seq.cs.length - 1, S.seq.i + (a === 'seqnext' ? 1 : -1))); seqPdf(); }
   if (a === 'share' && S.pdfBlob) {
     const f = new File([S.pdfBlob], S.pdfName, {type:'application/pdf'});
     if (navigator.canShare?.({files:[f]})) { try { await navigator.share({files:[f], title:S.pdfName}); } catch (_) {} } else alert('이 기기에서는 공유가 안 됩니다. [저장 / 열기] 후 프린터 앱으로 인쇄하세요.');
