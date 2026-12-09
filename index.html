@@ -1697,7 +1697,7 @@ function home() {
   if (lastError) h += `<div class="warn"><b>파일을 읽지 못했습니다</b><br>${esc(lastError)}<br><small>이 화면을 캡처해서 보내 주세요.</small></div>`;
   if (!canSave) h += '<div class="warn">이 방식으로 열면 작업이 저장되지 않습니다. 창을 닫기 전에 PDF 를 저장하세요.</div>';
   const mine = Object.values(jobs).filter(j => j.buyer === buyer);
-  if (mine.length) h += `<div class="card" style="border:2px solid #1d6b3a;margin:0 0 10px"><div style="font-weight:800;font-size:17px;margin-bottom:8px">📂 저장된 작업 · 이어서 하기</div><div class="list">${mine.slice(-6).reverse().map(j=>`<button data-a="resume" data-id="${esc(j.id)}"><b>${esc(jobName(j))}</b>${j.ship ? shipLine(j.ship) : ''}<span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button>`).join('')}</div></div>`;
+  if (mine.length) h += `<div class="card" style="border:2px solid #1d6b3a;margin:0 0 10px"><div style="font-weight:800;font-size:17px;margin-bottom:8px">📂 저장된 작업 · 이어서 하기</div><div class="list">${mine.slice(-6).reverse().map(j=>`<div style="display:flex;gap:6px;align-items:stretch"><button data-a="resume" data-id="${esc(j.id)}" style="flex:1"><b>${esc(jobName(j))}</b>${j.ship ? shipLine(j.ship) : ''}<span>${esc(j.week||'')} · ${esc(j.dest||'')}</span></button><button data-a="deljob" data-id="${esc(j.id)}" aria-label="삭제" style="width:64px;flex:none;border:2px solid #c92a2a;background:#fff;color:#c92a2a;border-radius:12px;font-weight:800;font-size:14px">삭제</button></div>`).join('')}</div></div>`;
   h += filesCard();
   if (!book) h += '';
   else {
@@ -2592,6 +2592,10 @@ document.addEventListener('click', async e => {
   if (a==='buyer') { picking = null; buyer = b.dataset.b; ls.set(KEY+'-buyer', {v:buyer}); await pickWeek(); return home(); }
   if (a==='reload') return reload();
   if (a==='refresh') return refreshApp();
+  if (a==='deljob') { const j = jobs[b.dataset.id]; if (!j || !confirm(`저장된 작업을 삭제할까요?
+
+${jobName(j)} · ${j.week || ''}
+삭제하면 되돌릴 수 없습니다.`)) return; delete jobs[j.id]; ls.set(KEY, jobs); toast('삭제했습니다'); return home(); }
   if (a==='open') return startJob(groups[+b.dataset.g], b.dataset.o);
   if (a==='combo') { const g = groups[+b.dataset.g]; return startJob(g, ordersOf(g)); }
   if (a==='pickon') { picking = []; return home(); }
