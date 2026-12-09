@@ -367,7 +367,7 @@ function labelOps(brand, e) {
     T(52, 172.1, `CATEGORY: ${it.code}`, 13.4, false, W2, 6.5, 2);
     T(52, 208.9, `COLLECTION: ${coll}`, 11.4, false, W2, 6, 2);
     T(52, 259.9, 'BARCODE:', 13.4, false, 40, 7);
-    if (showBc) { if (bc.digits.length === 12) upcBlockOps(ops, 'andover', bc.digits, it.code, X(178.7), Yb(227.4)); else barcodeOps(ops, bc.digits, 38, 56, 16, 0.5, 8); }
+    if (showBc) { if (bc.digits.length === 12) upcBlockOps(ops, 'andover', bc.digits, it.code, X(178.7), Yb(227.4)); else barcodeOps(ops, bc.digits, 38, 56, 12, 0.5, 8); }
     T(52, 310.2, 'ITEM: WOVEN FABRIC 100% COTTON', 13.4, false, W2, 7);
     T(52, 348.1, 'PO:', 13.4, false, 20, 7); T(85.6, 348.1, po, 13.4, false, B.w - X(85.6) - 6, 7, 2);
     T(52, 386.0, 'TOTAL UNITS:', 13.4, false, 40, 7); if (qty) TR(260.4, 386.0, qty, 13.4, false); TR(333.8, 386.0, 'PCS', 13.4, false);
