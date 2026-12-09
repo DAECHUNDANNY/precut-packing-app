@@ -509,9 +509,9 @@ function startColl(names) {
   names = [].concat(names);
   const rows = S.db.rows.filter(r => names.includes(lab(r)));
   S.pdrop = false; S.dbColl = names[0]; S.srcLabel = names.map(n => n.replace(/ \(.*\)$/, '')).join(' + '); S.fromPack = false; S.pdfUrl = '';
-  S.items = rows.map(r => ({code:r.code, barcode:r.barcode || learnedBc(r.code), cartons:r.cartons || 0, po:r.po || '', coll:S.brand === 'andover' ? (r.coll || '') : '', title:r.title || '', qty:'', start:0, fromSheet:true, ord:r.ord, multiOrd:names.length > 1}));
+  S.items = rows.map(r => ({code:r.code, barcode:r.barcode || learnedBc(r.code), cartons:r.cartons || 0, po:rilPo(r), coll:S.brand === 'andover' ? (r.coll || '') : '', title:r.title || '', qty:'', start:0, fromSheet:true, ord:r.ord, multiOrd:names.length > 1}));
   S.mix = {}; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.msg = ''; S.multi = false; S.multiSel = [];
-  S.po = rows.find(r => r.po)?.po || S.po;
+  S.po = rows.map(rilPo).find(Boolean) || S.po;
   if (S.brand === 'andover' && rows[0] && rows[0].coll) S.coll = rows[0].coll;
   S.setupOpen = true;
   setTimeout(() => window.scrollTo({top:0}), 0);
@@ -580,8 +580,15 @@ function takeHandoff() {
   S.mix = {}; h.items.forEach((x, idx) => x.packs.forEach(p => { (S.mix[p.ct] = S.mix[p.ct] || []).push({idx, ea:p.ea ? String(p.ea) : ''}); }));
   S.fromPack = true; S.srcLabel = '패킹앱 작업'; S.sel = new Set(); S.anchor = 0; S.range = false; S.sheet = null; S.msg = '';
   const n = applyBarcodes(); S.dbMsg = n ? `시트에서 바코드 ${n}개를 채웠습니다` : '';
+  if (S.brand === 'riley' && !S.pdrop && S.db) {          // 라일리 본선적 PO NO = 컬렉션 코드 (패킹앱 쪽 PO 칸에 드롭십 PO 가 섞여 있어도 쓰지 않는다)
+    const hit = S.items.map(it => S.db.rows.find(r => r.code === it.code && RCODE.test(String(r.coll || '').trim()) && (!it.ord || !r.ord || r.ord === it.ord))).find(Boolean);
+    if (hit) { S.po = String(hit.coll).trim().toUpperCase(); S.items.forEach(it => { it.po = ''; }); }
+  }
   S.setupOpen = false; return true;
 }
+// 라일리 본선적 라벨의 PO NO = 컬렉션 코드 (예: RB080426-DAE, SHEWHOSEWS-060926). 오더리스트 PO 칸에는 드롭십 PO(30924JN 등)가 섞여 들어올 수 있어 쓰지 않는다.
+const RCODE = /^[A-Z0-9]+-\d{5,6}(-[A-Z]{2,4})?$/i;
+const rilPo = r => S.brand === 'riley' && r && RCODE.test(String(r.coll || '').trim()) ? String(r.coll).trim().toUpperCase() : (r ? r.po || '' : '');
 const LEARN = '@RILEY-ITEMS';   // learned Riley item barcodes (repeat orders): hidden from lists, only fills empty barcodes
 const learnedBc = code => { const r = (S.db?.rows || []).find(x => x.coll === LEARN && x.code === String(code).toUpperCase()); return r ? r.barcode : ''; };
 const dbColls = () => [...new Set((S.db?.rows || []).filter(r => r.coll !== LEARN).map(lab))];
@@ -594,7 +601,7 @@ function applyBarcodes() {
     const hits = S.db.rows.filter(r => r.code === it.code);
     const o1 = String(it.ord || '').toUpperCase().split(/[\s,]+/)[0];
     const hit = (o1 && hits.find(r => String(r.ord || '').toUpperCase() === o1)) || (S.dbColl && hits.find(r => lab(r) === S.dbColl)) || hits[0];
-    if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; if (S.brand === 'andover' && hit.coll) { if (!it.coll) it.coll = hit.coll; if (hit.title) it.title = hit.title; if (!S.coll) S.coll = hit.coll; } if (!S.po && hit.po) S.po = hit.po; }
+    if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; if (S.brand === 'andover' && hit.coll) { if (!it.coll) it.coll = hit.coll; if (hit.title) it.title = hit.title; if (!S.coll) S.coll = hit.coll; } if (!S.po && rilPo(hit)) S.po = rilPo(hit); if (S.brand === 'riley' && !S.pdrop && !it.po && rilPo(hit)) it.po = rilPo(hit); }
   });
   return n;
 }
@@ -664,8 +671,10 @@ function render() {
         h += `<div class="card"><h2><i>2</i>컬렉션을 누르세요</h2>`;
         if (S.db) {
           h += `<div class="ok" style="margin:0 0 8px">${esc(S.dbMsg || '바코드 목록 준비됨')}</div>`;
-          h += list.length ? `<div class="collist">${list.map(c => { const n = S.db.rows.filter(r => lab(r) === c).length; const on = S.multi && (S.multiSel || []).includes(c); return `<button class="coll${on ? ' on' : ''}" data-a="startcoll" data-c="${esc(c)}"><b>${S.multi ? (on ? '✔ ' : '☐ ') : ''}${esc(c)}</b><small>품목 ${n}개</small></button>`; }).join('')}</div>` : '<div class="warn">이 브랜드의 컬렉션이 없습니다. 아래 [전체 보기]를 눌러 보세요.</div>';
-          h += `<div class="actions" style="margin-top:8px"><button class="g${S.multi ? ' on' : ''}" data-a="multi">${S.multi ? '합치기 취소' : '오더 여러 개 합치기'}</button>${S.multi && (S.multiSel || []).length ? `<button class="p" data-a="multigo">${S.multiSel.length}개 오더로 시작 →</button>` : ''}<button class="g" data-a="allcolls">${S.showAllColls ? '이 브랜드만 보기' : '전체 컬렉션 보기'}</button><button class="g" data-a="sheetload">다시 불러오기</button></div>`;
+          const grp = S.brand === 'riley' && !S.multi && !S.showAllColls && !S.perOrd ? (() => { const m = new Map(); list.forEach(c => { const rows = S.db.rows.filter(r => lab(r) === c), k = rows[0].coll || c; if (!m.has(k)) m.set(k, {k, labs:[], ords:[], n:0}); const g = m.get(k); g.labs.push(c); if (rows[0].ord) g.ords.push(rows[0].ord); g.n += rows.length; }); return [...m.values()]; })() : null;
+          if (grp && grp.length) h += `<div class="collist">${grp.map(g => `<button class="coll" data-a="startgroup" data-c="${esc(g.labs.join('|'))}"><b>${esc(g.ords.join(' · ') || g.k)}</b><small>${esc(g.k)} · 구좌 ${g.labs.length}개 · 품목 ${g.n}개 · PO NO ${esc(g.k)}</small></button>`).join('')}</div><div style="font-size:13px;color:#667;margin:6px 0">구좌가 여러 개(본염·디지털·대폭 등)인 컬렉션은 한 번에 묶여서 시작합니다. 구좌 하나만 필요하면 아래 [구좌별로 보기]를 누르세요.</div>`;
+          else h += list.length ? `<div class="collist">${list.map(c => { const n = S.db.rows.filter(r => lab(r) === c).length; const on = S.multi && (S.multiSel || []).includes(c); return `<button class="coll${on ? ' on' : ''}" data-a="startcoll" data-c="${esc(c)}"><b>${S.multi ? (on ? '✔ ' : '☐ ') : ''}${esc(c)}</b><small>품목 ${n}개</small></button>`; }).join('')}</div>` : '<div class="warn">이 브랜드의 컬렉션이 없습니다. 아래 [전체 보기]를 눌러 보세요.</div>';
+          h += `<div class="actions" style="margin-top:8px"><button class="g${S.multi ? ' on' : ''}" data-a="multi">${S.multi ? '합치기 취소' : '오더 여러 개 합치기'}</button>${S.multi && (S.multiSel || []).length ? `<button class="p" data-a="multigo">${S.multiSel.length}개 오더로 시작 →</button>` : ''}${S.brand === 'riley' && !S.multi ? `<button class="g${S.perOrd ? ' on' : ''}" data-a="perord">${S.perOrd ? '컬렉션별로 보기' : '구좌별로 보기'}</button>` : ''}<button class="g" data-a="allcolls">${S.showAllColls ? '이 브랜드만 보기' : '전체 컬렉션 보기'}</button><button class="g" data-a="sheetload">다시 불러오기</button></div>`;
         } else {
           h += `<div class="${S.dbMsg && !/중…/.test(S.dbMsg) ? 'warn' : 'ok'}" style="margin:0 0 8px">${esc(S.dbMsg || '바코드 목록을 불러오는 중…')}</div><button class="g" data-a="sheetload" style="width:100%">다시 불러오기</button>`;
         }
@@ -696,9 +705,9 @@ function render() {
       if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
       h += `<div class="card"><h2><i>2</i>${S.mode === 'main' ? 'PO 번호와 카톤 수를 넣으세요' : 'PO 번호를 확인하세요'}</h2>
         ${S.pdrop ? `<label class="sm">받는 곳 (라벨 맨 위 이름 — 예: 2GZ, JN HARPER, MAKOWER)</label><input type="text" data-f="cons" value="${esc(S.cons)}" placeholder="받는 곳">` : ''}
-        <div class="row2"><div><label class="sm">PO NO</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
+        <div class="row2"><div><label class="sm">PO NO${S.brand === 'riley' && !S.pdrop && S.mode === 'main' ? ' (라일리 본선적 = 컬렉션 코드)' : ''}</label><input type="text" data-f="po" value="${esc(S.po)}" placeholder="예: TEST-5000"></div>
         ${S.brand === 'andover' ? `<div><label class="sm">COLLECTION</label><input type="text" data-f="coll" value="${esc(S.coll)}" placeholder="컬렉션 이름"></div>` : ''}</div>
-        ${S.mode === 'main' ? `${(() => { const m = S.items.filter(it => !it.barcode); return m.length ? `<div class="warn" style="margin-top:10px">⚠ <b>바코드가 없는 품목 ${m.length}개</b>: ${m.map(x => esc(x.code)).join(', ')}<br>바코드를 알면 아래 해당 품목의 칸에 숫자를 넣으세요. 모르면 그대로 두면 <b>바코드 없이 번호·내용만</b> 출력됩니다.</div>` : ''; })()}<label class="sm">품목별 카톤 수 (몇 박스인지)</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow" ${!it.barcode ? 'style="flex-wrap:wrap;background:#fff8f0"' : ''}><span>${it.multiOrd && it.ord ? `<small style="color:#667">${esc(it.ord)}</small> ` : ''}${esc(it.code)}${!it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span><input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤">${!it.barcode ? `<input type="text" inputmode="numeric" data-f="bc" data-i="${i}" value="" placeholder="바코드 숫자 (모르면 비워 둠)" style="width:100%;font-size:17px;height:46px;flex-basis:100%">` : ''}</div>`).join('')}</div>` : ''}
+        ${S.mode === 'main' ? `${(() => { const m = S.items.filter(it => !it.barcode); return m.length ? `<div class="warn" style="margin-top:10px">⚠ <b>바코드가 없는 품목 ${m.length}개</b>: ${m.map(x => esc(x.code)).join(', ')}<br>바코드를 알면 아래 해당 품목의 칸에 숫자를 넣으세요. 모르면 그대로 두면 <b>바코드 없이 번호·내용만</b> 출력됩니다.</div>` : ''; })()}<label class="sm">품목별 카톤 수 (몇 박스인지)</label><div class="ctbl">${S.items.map((it, i) => `<div class="crow" ${!it.barcode ? 'style="flex-wrap:wrap;background:#fff8f0"' : ''}><span>${it.ord ? `<b>${esc(it.ord)}</b> · ` : ''}${esc(it.code)}${!it.barcode ? ' <i class="nb">바코드 없음</i>' : ''}</span><input type="number" inputmode="numeric" data-f="cartons" data-i="${i}" value="${it.cartons || ''}" placeholder="카톤">${!it.barcode ? `<input type="text" inputmode="numeric" data-f="bc" data-i="${i}" value="" placeholder="바코드 숫자 (모르면 비워 둠)" style="width:100%;font-size:17px;height:46px;flex-basis:100%">` : ''}</div>`).join('')}</div>` : ''}
         ${S.mode === 'drop' ? '' : `<details class="more" data-adv="opt" ${S.advOpen === 'opt' ? 'open' : ''} style="margin-top:10px"><summary>인쇄 옵션 (보통 그대로 두세요)</summary>
           <div class="row2"><div><label class="sm">첫 카톤 번호</label><input type="number" inputmode="numeric" data-f="start0" value="${S.start0}"></div>
           <div><label class="sm">품목이 바뀔 때 번호</label><div class="seg"><button data-a="hundred" data-v="1" class="${S.hundred ? 'on' : ''}">100 단위로<small>1001, 1101…</small></button><button data-a="hundred" data-v="0" class="${S.hundred ? '' : 'on'}">이어서<small>1001, 1002…</small></button></div></div></div>
@@ -998,6 +1007,8 @@ document.addEventListener('click', async e => {
   if (a === 'brand') { S.pdrop = false; S.brand = b.dataset.b; localStorage.setItem('cm_brand', S.brand); S.srcLabel = ''; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
   if (a === 'sheetload') { S.dbMsg = '불러오는 중…'; render(); await loadSheet(); if (S.items.length) { const n = applyBarcodes(); if (n) S.dbMsg += ` · 바코드 ${n}개 채움`; } return render(); }
   if (a === 'startcoll') { if (S.multi) { const c = b.dataset.c, L = S.multiSel || (S.multiSel = []), i = L.indexOf(c); i >= 0 ? L.splice(i, 1) : L.push(c); return render(); } startColl(b.dataset.c); return render(); }
+  if (a === 'startgroup') { startColl(b.dataset.c.split('|')); return render(); }
+  if (a === 'perord') { S.perOrd = !S.perOrd; return render(); }
   if (a === 'multi') { S.multi = !S.multi; S.multiSel = []; return render(); }
   if (a === 'multigo') { startColl(S.multiSel); return render(); }
   if (a === 'allcolls') S.showAllColls = !S.showAllColls;
