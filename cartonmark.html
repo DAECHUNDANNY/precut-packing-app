@@ -100,7 +100,7 @@ const BRANDS = {
   andover: {name:'ANDOVER', w:100, h:150, pw:100, ph:150, copies:2, start0:5001, title:'ANDOVER FABRICS INC'},
 };
 const DEFAULT_SHEET = 'https://docs.google.com/spreadsheets/d/1ztYUf6H94AJldT0L_8XWu14e6CoOYJiwOS6VwhD1qQM/edit?usp=sharing';
-const S = {sheetUrl:localStorage.getItem('cm_sheet') || DEFAULT_SHEET, srcLabel:'', showAllColls:false, advOpen:'', db:(() => { try { return JSON.parse(localStorage.getItem('cm_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:localStorage.getItem('cm_mode') === 'drop' ? 'drop' : 'main', blankNo:false, noBc:false, brand:localStorage.getItem('cm_brand') === 'andover' ? 'andover' : 'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:localStorage.getItem('cm_brand') === 'andover' ? 5001 : 1001, hundred:true, setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
+const S = {sheetUrl:localStorage.getItem('cm_sheet') || DEFAULT_SHEET, srcLabel:'', showAllColls:false, advOpen:'', db:(() => { try { return JSON.parse(localStorage.getItem('cm_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:localStorage.getItem('cm_mode') === 'drop' ? 'drop' : 'main', blankNo:false, noBc:false, brand:localStorage.getItem('cm_brand') === 'andover' ? 'andover' : 'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:localStorage.getItem('cm_brand') === 'andover' ? 5001 : 1001, hundred:true, pdfOnce:localStorage.getItem('cm_once') === '1', setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
 
 // ---------- 바코드 (UPC-A / EAN-13) ----------
 const LC = ['0001101','0011001','0010011','0111101','0100011','0110001','0101111','0111011','0110111','0001011'];
@@ -751,7 +751,7 @@ function render() {
     const cut = S.items.filter(it => labelOps(S.brand, {no:N.last || 1, item:it, ea:''}).trunc);
     if (cut.length) h += `<div class="warn">글자가 너무 길어 일부가 ...로 줄여 찍힙니다: ${cut.map(x => esc(x.code)).join(', ')}</div>`;
     // 2. 번호표
-    h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button><button data-a="redo" class="redobtn">🔁 낱장만 다시 뽑기</button>${S.mode === 'drop' ? '' : '<button data-a="editopen">✏ 번호 고치기</button>'}${S.mode === 'drop' ? '' : `<button data-a="blankopen">✍ 수기용 빈 라벨</button><button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
+    h += `<div class="card"><div class="tools"><button data-a="all" class="${allSel ? 'on' : ''}">${allSel ? '전체 해제' : '전부 선택'}</button><button data-a="todo">안 뽑은 것만</button><button data-a="redo" class="redobtn">🔁 낱장만 다시 뽑기</button><button data-a="once" class="${S.pdfOnce ? 'on' : ''}">🧪 PDF 1장씩 (속도 시험)</button>${S.mode === 'drop' ? '' : '<button data-a="editopen">✏ 번호 고치기</button>'}${S.mode === 'drop' ? '' : `<button data-a="blankopen">✍ 수기용 빈 라벨</button><button data-a="addct" class="mixbtn">＋ 한 박스에 여러 품목(믹스)</button>`}</div>
       <div class="row2" style="margin:6px 0"><div style="flex:3"><input type="text" data-f="selq" value="${esc(S.selq || '')}" placeholder="번호로 선택 — 예: 5001-5020, 5150"></div><div><button class="g" style="width:100%;height:52px" data-a="selapply">선택</button></div></div>
       ${isEd() ? '<div class="edbar">✏ 번호를 직접 고쳤습니다 — 패킹리스트와 달라졌는지 한 번 더 확인하세요.</div>' : ''}
       ${S.mode === 'drop' ? '' : (S.blankNo || S.noBc ? `<div class="hintbar">${S.blankNo ? '카톤 번호는 비워서 출력' : ''}${S.blankNo && S.noBc ? ' · ' : ''}${S.noBc ? '바코드는 빼고 출력' : ''} (바꾸려면 위의 [설정 변경] → 인쇄 옵션)</div>` : '')}
@@ -778,7 +778,7 @@ function render() {
   if (S.edit && !S.pdfUrl) h += editHtml(N);
   if (S.resume) h += resumeHtml(S.resume);
   if (S.pdfUrl) h += `<div class="bsback" data-a="pdfclose"></div><div class="sheet"><div class="sh-h"><b>PDF 가 만들어졌습니다</b><button class="g" data-a="pdfclose">닫기</button></div>
-      <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>
+      <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>${S.pdfWasOnce ? `<div class="warn" style="margin:0 0 10px">⚠ 라벨 1장씩만 들어 있습니다. 프린터 앱 인쇄 창에서 <b>매수를 ${B.copies}</b>(앤도버는 2)로 지정하세요.</div>` : ''}
       <div class="actions"><a class="p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.pdfUrl}" download="${esc(S.pdfName)}">저장 / 열기</a><button class="p" style="background:#14213d" data-a="share">공유 → 프린터 앱</button></div>
       <button class="g redobtn" style="width:100%;margin-top:8px;min-height:48px" data-a="redo">🔁 낱장만 다시 뽑기</button>
       <small style="display:block;margin-top:8px;color:#445;line-height:1.6">① <b>공유 → Zebra Print</b> 를 누르거나, ② 저장한 PDF 를 열어 <b>인쇄 → Zebra Print</b> 를 고르세요.<br>Zebra Print 앱 설정(처음 한 번): 용지 크기 <b>${B.pw}×${B.ph}mm</b> · 미디어 유형 <b>간격/노치</b> · 미디어 처리 <b>페이지에 맞추기</b>. 블루투스는 <b>클래식</b> 연결이어야 합니다.<br>앱의 <b>매수는 1</b> 로 두세요 (${B.copies}장은 PDF 에 이미 들어 있습니다).</small></div>`;
@@ -1141,6 +1141,7 @@ document.addEventListener('click', async e => {
     S.pdfUrl = URL.createObjectURL(blob); S.pdfBlob = blob; S.pdfLabels = lb;
     S.pdfName = `카톤마크_${B.name}_재출력_${nos.slice(0, 4).join('-')}${nos.length > 4 ? '_외' : ''}.pdf`; S.rd = null;
   }
+  if (a === 'once') { S.pdfOnce = !S.pdfOnce; localStorage.setItem('cm_once', S.pdfOnce ? '1' : ''); S.toast = {text: S.pdfOnce ? 'PDF 를 라벨당 1장으로 만듭니다 — 프린터 앱에서 매수를 지정하세요' : '원래대로 4장/2장이 들어간 PDF 를 만듭니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 4000); return render(); }
   // 출력
   if (a === 'pdf' || a === 'print') {
     const list = chosen(N), B = BRANDS[S.brand]; if (!list.length) { S.toast = {text:'선택된 카톤이 없습니다 — [전부 선택]을 눌러 주세요', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 4000); return render(); }
@@ -1153,9 +1154,9 @@ document.addEventListener('click', async e => {
       markDone(list); render();
       setTimeout(() => print(), 150); return;
     }
-    const blob = buildPdf(S.brand, ents), nums = list.map(c => c.no);
+    const once = !!S.pdfOnce, blob = buildPdf(S.brand, once ? ents.map(e => ({...e, copies:1})) : ents), nums = list.map(c => c.no);   // once: 라벨당 1장만 담은 PDF (매수는 프린터 앱에서) — 블루투스 전송 속도 시험용
     if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl);
-    S.pdfUrl = URL.createObjectURL(blob); S.pdfBlob = blob; S.pdfLabels = ents.length * B.copies;
+    S.pdfUrl = URL.createObjectURL(blob); S.pdfBlob = blob; S.pdfLabels = ents.length * (once ? 1 : B.copies); S.pdfWasOnce = once;
     S.pdfName = `카톤마크_${B.name}_${Math.min(...nums)}-${Math.max(...nums)}.pdf`;
     markDone(list);
   }
