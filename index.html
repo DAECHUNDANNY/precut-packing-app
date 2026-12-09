@@ -2635,7 +2635,23 @@ async function pickWeek() {      // 고른 바이어 건이 있는 가장 최근
   for (const s of book.sheets.slice(0,6)) { const g = await book.groups(s); if (g.some(x=>tabOf(x)===buyer)) { week = s; groups = g; return; } }
   week = book.sheets[0]; groups = await book.groups(week);
 }
-async function useBook(b, name) { book = b; bookName = name; await pickWeek(); await weekInfo(); if (job) { fillInfo(job); save(); } else home(); }
+// 카톤마크 앱에서 구좌를 고르고 넘어온 경우(#cmorder=DCU-1533,DCUD-1534): 그 구좌를 바로 열어 패킹 등록을 이어서 하게 한다
+let wantOrders = (() => { const m = /cmorder=([^&]+)/.exec(location.hash || ''); if (!m) return []; try { history.replaceState(null, '', location.pathname + location.search); } catch (_) {} return decodeURIComponent(m[1]).split(',').map(x => x.trim().toUpperCase()).filter(Boolean); })();
+async function openWanted() {
+  if (!wantOrders.length || !book) return false;
+  const want = wantOrders; wantOrders = [];
+  const has = (x, b) => tabOf(x) === b && !x.drop && x.rows.some(r => want.includes(String(r.order).toUpperCase()));
+  let g = groups.find(x => has(x, buyer));
+  for (const b of [buyer, buyer === 'riley' ? 'andover' : 'riley']) {           // 현재 주차에 없으면 다른 주차(최근순)도 찾아본다
+    if (g) break;
+    for (const sh of book.sheets.slice(0, 16)) { const gs = await book.groups(sh), hit = gs.find(x => has(x, b)); if (hit) { buyer = b; week = sh; groups = gs; await weekInfo(); g = hit; break; } }
+  }
+  if (!g) { toast('주간 리스트에서 해당 구좌를 찾지 못했습니다'); return false; }
+  buyer = tabOf(g); ls.set(KEY + '-buyer', {v:buyer});
+  startJob(g, ordersOf(g)); toast('카톤마크에서 고른 구좌입니다 — 패킹(카톤 번호)을 등록하세요');
+  return true;
+}
+async function useBook(b, name) { book = b; bookName = name; await pickWeek(); await weekInfo(); if (job) { fillInfo(job); save(); } else if (!(await openWanted())) home(); }
 // 첨부한 리스트는 휴대폰에 기억 (다음에 열 때 다시 안 골라도 됨)
 function store(mode, value, key = 'weekly') {
   return new Promise(done => {
@@ -2660,6 +2676,7 @@ async function start() {
   const saved = await store('get');
   if (saved) await useBook(await Weekly.open(saved.buf), saved.name);
   await takeShared();
+  if (wantOrders.length && !book) toast('주간 리스트를 첨부하면 카톤마크에서 고른 구좌가 자동으로 열립니다');
 }
 start();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http') && document.querySelector('link[rel=manifest]')) navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.register('cm_sw.js', {scope:'./cartonmark.html'})).catch(() => {});   // 카톤마크 화면도 미리 받아 둬서 인터넷 없이 열리게

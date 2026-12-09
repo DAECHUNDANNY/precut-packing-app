@@ -516,12 +516,23 @@ function startColl(names) {
   S.setupOpen = true;
   setTimeout(() => window.scrollTo({top:0}), 0);
 }
+const guideOrders = () => [...new Set((S.guide || []).flatMap(n => S.db.rows.filter(r => lab(r) === n).map(r => r.ord)).filter(Boolean))];
+function guideHtml() {
+  const rows = (S.guide || []).flatMap(n => S.db.rows.filter(r => lab(r) === n)), ords = guideOrders(), colls = [...new Set(rows.map(r => r.coll).filter(Boolean))], ho = handoffInfo();
+  return `<div class="card" style="border:2px solid #1d6b3a"><div style="font-size:14px;color:#556">선택한 구좌</div><div style="font-size:21px;font-weight:800;margin:2px 0">${esc(ords.join(' · ') || colls.join(', '))}</div><div style="color:#667;margin-bottom:10px">${esc(colls.join(', '))} · 품목 ${rows.length}개</div>
+    <div style="line-height:1.7;margin-bottom:10px"><b>① 패킹리스트 앱</b>에서 이 구좌의 패킹(카톤 번호·수량)을 등록하세요.<br><b>② 등록이 끝나면</b> [카톤마크 보내기]를 누르면, 번호와 수량 그대로 라벨이 만들어집니다.</div>
+    <button class="p" style="width:100%;height:60px;font-size:19px" data-a="guidepack">📋 패킹리스트 앱에서 패킹 등록하기 →</button>
+    ${ho ? `<div style="margin-top:10px;font-size:15px;color:#2b5">방금 보낸 작업이 있습니다: ${esc(ho.label)} · ${ho.items}품목 · ${ho.cartons}카톤 <button class="g" data-a="handoff" style="margin-left:6px">이 작업으로 라벨 만들기</button></div>` : ''}
+    <div class="actions" style="margin-top:12px"><button class="g" data-a="guidego">패킹 없이 시작 (카톤 수만 입력 · 빈칸 출력)</button><button class="g" data-a="guideback">← 다른 구좌</button></div>
+    <small style="color:#667;display:block;margin-top:8px;line-height:1.5">빈칸 출력은 EA·C/T NO 를 비워 손으로 쓰는 라벨입니다. 현장에서는 패킹을 먼저 등록한 뒤 출력하는 것을 권장합니다.</small></div>`;
+}
 function defaultSel() { const N = numbering(), d = doneSet(); S.sel = new Set(N.cartons.filter(c => !d.has(c.no)).map(c => c.no)); }
 async function loadSheet() {
   const url = sheetCsvUrl(S.sheetUrl);
   if (!url) { S.dbMsg = '바코드 시트 주소가 없습니다 (아래 [다른 방법 · 설정]에서 넣으세요)'; return; }
   try {
-    const res = await fetch(url, {cache:'no-store'});
+    const ac = new AbortController(), to = setTimeout(() => ac.abort(), 12000);      // 느린 망에서 무한정 기다리지 않는다 (저장해 둔 목록으로 계속 진행)
+    const res = await fetch(url, {cache:'no-store', signal:ac.signal}).finally(() => clearTimeout(to));
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const rows = dbFromRows(parseCsv(await res.text()));
     if (!rows.length) throw new Error('COLLECTION · ITEM · BARCODE 열을 찾지 못했습니다 (시트가 "링크가 있는 모든 사용자 보기"인지, 머리글이 맞는지 확인)');
@@ -684,6 +695,7 @@ function render() {
     if (curStep() === 1) {
       if (S.mode === 'main') {
         const all = dbColls(), rc = c => (S.db.rows.find(r => lab(r) === c) || {}).coll || '', isR = c => /(-|^[A-Z]{1,3})\d{5,6}(-[A-Z]{2,4})?$/i.test(rc(c)), mine = all.filter(c => !/^TEST/i.test(rc(c)) && (S.brand === 'riley' ? isR(c) : !isR(c))), list = S.showAllColls ? all : mine;
+        if (S.guide) h += guideHtml(); else {
         h += `<div class="card"><h2><i>2</i>컬렉션을 누르세요</h2>`;
         if (S.db) {
           h += `<div class="ok" style="margin:0 0 8px">${esc(S.dbMsg || '바코드 목록 준비됨')}</div>`;
@@ -695,6 +707,7 @@ function render() {
           h += `<div class="${S.dbMsg && !/중…/.test(S.dbMsg) ? 'warn' : 'ok'}" style="margin:0 0 8px">${esc(S.dbMsg || '바코드 목록을 불러오는 중…')}</div><button class="g" data-a="sheetload" style="width:100%">다시 불러오기</button>`;
         }
         h += `</div>`;
+        }
       } else {
         const man = S.man || [], mi = (f, ph, w) => `<input type="text" data-f="mf_${f}" value="${esc(S['mf_' + f] || '')}" placeholder="${ph}" style="${w ? 'width:' + w : ''}">`;
         h += `<div class="card"><h2><i>2</i>직접 입력하거나 파일을 고르세요</h2>
@@ -1008,7 +1021,7 @@ document.addEventListener('click', async e => {
   if (a === 'blankprint' || a === 'blankpdf') {
     const Bk = BRANDS[S.brand], ents = blankEntries(); if (!ents.length) return;
     if (a === 'blankprint') {
-      $('#printArea').innerHTML = ents.map(en => Array.from({length:Bk.copies}, () => svgOf(S.brand, en, 0, true)).join('')).join('');
+      $('#printArea').innerHTML = ents.map(en => svgOf(S.brand, en, 0, true).repeat(Bk.copies)).join('');
       let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
       st.textContent = `@page{size:${Bk.pw}mm ${Bk.ph}mm;margin:0}`;
       setTimeout(() => print(), 150); return;
@@ -1020,13 +1033,16 @@ document.addEventListener('click', async e => {
   if (a === 'testsw') { startTest(b.dataset.b); window.scrollTo({top:0}); return render(); }
   if (a === 'testmore') { S.sel = new Set(N.cartons.slice(0, 3).map(c => c.no)); return render(); }
   if (a === 'testexit') { S.test = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.srcLabel = ''; S.po = ''; S.coll = ''; S.setupOpen = true; history.replaceState({cm:1}, '', location.pathname); return render(); }
-  if (a === 'brand') { S.pdrop = false; S.brand = b.dataset.b; localStorage.setItem('cm_brand', S.brand); S.srcLabel = ''; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
+  if (a === 'brand') { S.guide = null; S.pdrop = false; S.brand = b.dataset.b; localStorage.setItem('cm_brand', S.brand); S.srcLabel = ''; S.start0 = BRANDS[S.brand].start0; if (S.items.length) { S.items = []; S.mix = {}; } S.sel = new Set(); }
   if (a === 'sheetload') { S.dbMsg = '불러오는 중…'; render(); await loadSheet(); if (S.items.length) { const n = applyBarcodes(); if (n) S.dbMsg += ` · 바코드 ${n}개 채움`; } return render(); }
-  if (a === 'startcoll') { if (S.multi) { const c = b.dataset.c, L = S.multiSel || (S.multiSel = []), i = L.indexOf(c); i >= 0 ? L.splice(i, 1) : L.push(c); return render(); } startColl(b.dataset.c); return render(); }
-  if (a === 'startgroup') { startColl(b.dataset.c.split('|')); return render(); }
+  if (a === 'startcoll') { if (S.multi) { const c = b.dataset.c, L = S.multiSel || (S.multiSel = []), i = L.indexOf(c); i >= 0 ? L.splice(i, 1) : L.push(c); return render(); } if (S.mode === 'main' && !S.test) { S.guide = [b.dataset.c]; return render(); } startColl(b.dataset.c); return render(); }
+  if (a === 'startgroup') { if (S.mode === 'main' && !S.test) { S.guide = b.dataset.c.split('|'); return render(); } startColl(b.dataset.c.split('|')); return render(); }
+  if (a === 'guideback') { S.guide = null; return render(); }
+  if (a === 'guidepack') { location.href = 'index.html#cmorder=' + encodeURIComponent(guideOrders().join(',')); return; }
+  if (a === 'guidego') { const g = S.guide; S.guide = null; startColl(g); return render(); }
   if (a === 'perord') { S.perOrd = !S.perOrd; return render(); }
   if (a === 'multi') { S.multi = !S.multi; S.multiSel = []; return render(); }
-  if (a === 'multigo') { startColl(S.multiSel); return render(); }
+  if (a === 'multigo') { if (S.mode === 'main' && !S.test) { S.guide = S.multiSel.slice(); S.multi = false; return render(); } startColl(S.multiSel); return render(); }
   if (a === 'allcolls') S.showAllColls = !S.showAllColls;
   if (a === 'resetitems') { S.pdrop = false; S.items = []; S.mix = {}; S.sel = new Set(); S.srcLabel = ''; S.msg = ''; S.pdfUrl = ''; S.fromPack = false; S.setupOpen = true; }
   if (a === 'dbstart') { const rows = S.db.rows.filter(r => lab(r) === S.dbColl); S.items = rows.map(r => ({code:r.code, barcode:r.barcode || learnedBc(r.code), cartons:r.cartons || 0, po:'', coll:'', qty:'', start:0, fromSheet:true})); S.mix = {}; S.sel = new Set(); if (S.brand === 'andover' && !S.coll && rows[0] && rows[0].coll) S.coll = rows[0].coll; S.dbMsg = `${S.dbColl}: 품목 ${rows.length}개를 채웠습니다`; }
@@ -1040,7 +1056,7 @@ document.addEventListener('click', async e => {
   }
   if (a === 'hundred') S.hundred = b.dataset.v === '1';
   if (a === 'blankno') { S.blankNo = b.dataset.v === '1'; S.pdfUrl = ''; S.toast = {text:S.blankNo ? '카톤 번호를 비워서 출력합니다 (매직으로 기입)' : '카톤 번호를 찍어서 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
-  if (a === 'mode') { S.pdrop = false; S.mode = b.dataset.m; localStorage.setItem('cm_mode', S.mode); S.srcLabel = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
+  if (a === 'mode') { S.guide = null; S.pdrop = false; S.mode = b.dataset.m; localStorage.setItem('cm_mode', S.mode); S.srcLabel = ''; S.items = []; S.mix = {}; S.sel = new Set(); S.pdfUrl = ''; S.msg = ''; }
   if (a === 'dllist') { if (!S.dlBusy) downloadList(); return; }
   if (a === 'handoff') { if (!takeHandoff()) { S.msg = '패킹앱에서 보낸 작업을 읽지 못했습니다'; } else defaultSel(); return render(); }
   if (a === 'setup') { if (S.setupOpen && S.items.length) { S.setupOpen = false; defaultSel(); } else S.setupOpen = true; if (!S.setupOpen) window.scrollTo({top:0}); }
@@ -1116,7 +1132,7 @@ document.addEventListener('click', async e => {
     const B = BRANDS[S.brand], ents = rdEntries(N), lb = rdLabels(ents); if (!ents.length) return;
     const nos = [...new Set(ents.map(e => e.no))];
     if (a === 'rdprint') {
-      $('#printArea').innerHTML = ents.map(en => Array.from({length:en.copies}, () => svgOf(S.brand, en, 0, true)).join('')).join('');
+      $('#printArea').innerHTML = ents.map(en => svgOf(S.brand, en, 0, true).repeat(en.copies)).join('');
       let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
       st.textContent = `@page{size:${B.pw}mm ${B.ph}mm;margin:0}`;
       S.rd = null; render(); setTimeout(() => print(), 150); return;
@@ -1131,7 +1147,7 @@ document.addEventListener('click', async e => {
     const ents = list.flatMap(entriesOf), redo = list.filter(c => doneSet().has(c.no)).length;
     if (redo && !confirm(`이미 출력한 카톤 ${redo}개가 들어 있습니다.\n그래도 다시 출력할까요?`)) return;
     if (a === 'print') {
-      $('#printArea').innerHTML = ents.map(en => Array.from({length:B.copies}, () => svgOf(S.brand, en, 0, true)).join('')).join('');
+      $('#printArea').innerHTML = ents.map(en => svgOf(S.brand, en, 0, true).repeat(B.copies)).join('');
       let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
       st.textContent = `@page{size:${B.pw}mm ${B.ph}mm;margin:0}`;
       markDone(list); render();
