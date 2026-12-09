@@ -591,7 +591,22 @@ const RCODE = /^[A-Z0-9]+-\d{5,6}(-[A-Z]{2,4})?$/i;
 const rilPo = r => S.brand === 'riley' && r && RCODE.test(String(r.coll || '').trim()) ? String(r.coll).trim().toUpperCase() : (r ? r.po || '' : '');
 const LEARN = '@RILEY-ITEMS';   // learned Riley item barcodes (repeat orders): hidden from lists, only fills empty barcodes
 const learnedBc = code => { const r = (S.db?.rows || []).find(x => x.coll === LEARN && x.code === String(code).toUpperCase()); return r ? r.barcode : ''; };
-const dbColls = () => [...new Set((S.db?.rows || []).filter(r => r.coll !== LEARN).map(lab))];
+const DROPPO = '@DROP-PO';   // 본사가 오더리스트 '드롭쉽' 블록에서 올린 받는 곳별 드롭십 PO: ITEM='RILEY:2GZ', BARCODE 칸=본선적 그룹명, ORDER, PO
+const dbColls = () => [...new Set((S.db?.rows || []).filter(r => r.coll !== LEARN && r.coll !== DROPPO).map(lab))];
+const consKey = t => { const u = String(t || '').toUpperCase().replace(/\s+/g, ' ').trim();
+  if (/TWO GREEN|2GZ|ZEBRA/.test(u)) return '2GZ'; if (/(^|[^A-Z])JN([^A-Z]|$)|HARPER/.test(u)) return 'JN'; if (/STOF/.test(u)) return 'STOF'; if (/QUILT LOVERS/.test(u)) return 'QLK'; if (/QUILT KOREA/.test(u)) return 'QUILTKOREA';
+  if (/NUTEX/.test(u)) return 'NUTEX'; if (/RHINETEX/.test(u)) return 'RHINETEX'; if (/CONCORD|MAKOWER/.test(u)) return 'MAKOWER'; return u.replace(/[^A-Z0-9]/g, '').slice(0, 20); };
+// 드롭십 PO: 받는 곳 + 오더로 찾는다 (오더리스트 드롭쉽 블록의 PO NO). 한 오더에 PO 가 둘이면 쉼표로 이어 붙인다.
+function dropPoFor(order, cons) {
+  const key = `${S.brand.toUpperCase()}:${consKey(cons)}`, o = String(order || '').toUpperCase().match(/DC[A-Z]*-\d+/g) || [];
+  if (!o.length) return '';
+  return [...new Set((S.db?.rows || []).filter(r => r.coll === DROPPO && r.code === key && o.includes(String(r.ord || '').toUpperCase())).map(r => r.po).filter(Boolean))].join(', ');
+}
+function applyDropPo() {
+  if (!S.pdrop || !S.db || !S.cons) return 0;
+  let n = 0; S.items.forEach(it => { const po = dropPoFor(it.ord, S.cons); if (po && po !== it.po) { it.po = po; n++; } });
+  return n;
+}
 // 엑셀에서 온 품목 중 바코드가 비어 있는 것을 시트에서 채운다
 function applyBarcodes() {
   if (!S.db) return 0;
@@ -603,6 +618,7 @@ function applyBarcodes() {
     const hit = (o1 && hits.find(r => String(r.ord || '').toUpperCase() === o1)) || (S.dbColl && hits.find(r => lab(r) === S.dbColl)) || hits[0];
     if (hit) { it.barcode = hit.barcode; it.fromSheet = true; n++; if (S.brand === 'andover' && hit.coll) { if (!it.coll) it.coll = hit.coll; if (hit.title) it.title = hit.title; if (!S.coll) S.coll = hit.coll; } if (!S.po && rilPo(hit)) S.po = rilPo(hit); if (S.brand === 'riley' && !S.pdrop && !it.po && rilPo(hit)) it.po = rilPo(hit); }
   });
+  applyDropPo();
   return n;
 }
 async function readFile(f) {
