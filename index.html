@@ -892,8 +892,10 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
   const bundles = kind => !BUNDLE_RE.test(kind) ? 1 : /^(5|1S)-/i.test(kind) ? 12 : 4;
   const SIZE_ORDER = ['5', '10', '2S', 'FQ', 'F8'];
   const sizeRank = kind => { const i = SIZE_ORDER.indexOf(kind.toUpperCase().split('-')[0].replace('.', '')); return i < 0 ? SIZE_ORDER.length : i; };
-  const andoverItem = o => o.startsWith('DCUD') ? 'CM20 60X60 44/45"' : 'CD20 60X60 44/45"';
-  const rileyItem = o => o.startsWith('DCUD') ? 'CM20S 60X60 44/45"' : 'CD20S 60X60 44/45"';
+  // 드롭십 제외 구좌(DCUD-…, 옛 DCTD-…)와 샘플(DCUS-…)은 CM, 본 오더(DCU-…)는 CD (SR 실서류 2026 전체 대조)
+  const isCM = o => /^DC[A-Z][DS]-/.test(o);
+  const andoverItem = o => /^DC[A-Z]D-/.test(o) ? 'CM20 60X60 44/45"' : 'CD20 60X60 44/45"';
+  const rileyItem = o => isCM(o) ? 'CM20S 60X60 44/45"' : 'CD20S 60X60 44/45"';
   const safeTitle = t => (String(t).replace(/[\\/*?:\[\]]/g, '-').trim() || 'SHEET').slice(0, 31);
   const sum = a => a.reduce((s, n) => s + n, 0);
 
@@ -928,7 +930,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
         const hit = cats[k].rows.find(r => r.ct === ct);
         if (!hit) continue;
         cats[k].rows = cats[k].rows.filter(r => r.ct !== ct);
-        cats[k].carry = (cats[k].carry || 0) + hit.units;
+        cats[k].carry = (cats[k].carry || 0) + hit.units; cats[k].carryCt = ct;
         d.receivers.push(k);
       }
     }
@@ -973,11 +975,11 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     sh.heights[row] = st.height;
   }
   const unitFmt = st => `#,##0" ${st.unit}"`;
-  function total(sh, st, row, first, cartons, units) {
+  function total(sh, st, row, first, cartons, units, repeats = 0) {
     sh.cell(row, 2, 'T   O   T   A   L', {fill:st.totalFill});
     sh.cell(row, 3, null, {fill:st.totalFill});
     sh.merge(row, 2, row, 3);
-    const count = `COUNT(B${first}:B${row - 1})`;
+    const count = `COUNT(B${first}:B${row - 1})${repeats ? '-' + repeats : ''}`;
     sh.cell(row, 4, null, {fill:st.totalFill});
     sh.formula(row, 4, st.countText ? `${count}&" C/T"` : count, st.countText ? `${cartons} C/T` : cartons, st.countText ? '#,##0\\ "C/T"' : '#,##0" C/T"');
     sh.cell(row, 5, null, {fill:st.totalFill});
@@ -1015,7 +1017,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     const pos = orders.map(o => job.info[o]?.po || '');
     const names = orders.map(o => riley ? '' : (job.info[o]?.name || '').toUpperCase());
     const items = orders.map(riley ? rileyItem : andoverItem);
-    const title = orders.length > 1 ? orders.join(', ') : riley ? orders[0] : `${orders[0]} (번들 묶음)`;
+    const title = riley ? (orders.length > 1 ? orders.join(', ') : orders[0]) : `${orders.join(', ')} (번들 묶음)`;
     const sh = newSheet(title, st);
     // 라일리는 PO 하나를 세로 병합, 앤도버는 줄마다 적는다
     const rileyPo = [...new Set(pos.filter(Boolean))].join(', ');
@@ -1049,14 +1051,21 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
       sh.formula(end, 5, start === end ? `SUM(D${start})` : `SUM(D${start}:D${end})`, sum(entries.map(e => e.units)), unitFmt(st));
       info[k] = {end, blank};
     }
+    let repeats = 0;
     for (const k of keys) {
       const donor = info[k];
       if (!donor || !cats[k].receivers.length) continue;
-      let last = donor.end;
-      for (const p of cats[k].receivers.map(r => info[r]?.blank).filter(Boolean).sort((a, b) => a - b)) { if (p !== last + 1) break; last = p; }
+      let last = donor.end, joined = true;
+      // 도너 바로 아래 빈 줄은 번호·MIX 를 세로 병합, 떨어진 받는 쪽(3품목이 한 박스)은 번호와 MIX 를 다시 적는다 (SR 실서류 방식)
+      for (const r of cats[k].receivers.filter(r => info[r]?.blank).sort((a, b) => info[a].blank - info[b].blank)) {
+        const p = info[r].blank;
+        if (joined && p === last + 1) { last = p; continue; }
+        joined = false;
+        sh.cell(p, 2, cats[r].carryCt, {border:THIN}); sh.cell(p, 6, 'MIX', {font:MIXFONT, fill:YELLOW}); repeats++;
+      }
       if (last > donor.end) { sh.merge(donor.end, 2, last, 2); sh.merge(donor.end, 6, last, 6); }
     }
-    total(sh, st, row, first, cartons.size, units);
+    total(sh, st, row, first, cartons.size, units, repeats);
     return {sheet:sh, cartons:cartons.size, units};
   }
 
