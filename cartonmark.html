@@ -96,8 +96,8 @@ const MM = 72 / 25.4, PT = 25.4 / 72;
 // ---------- 브랜드별 라벨 규격 ----------
 // 라일리: 가로 150x100, 한 카톤에 4장 / 앤도버: 세로 100x150, 한 카톤에 2장
 const BRANDS = {
-  riley:   {name:'RILEY',   w:150, h:100, copies:4, start0:1001, title:'RILEY BLAKE DESIGNS'},
-  andover: {name:'ANDOVER', w:100, h:150, copies:2, start0:5001, title:'ANDOVER FABRICS INC'},
+  riley:   {name:'RILEY',   w:150, h:100, pw:100, ph:150, rot:true, copies:4, start0:1001, title:'RILEY BLAKE DESIGNS'},
+  andover: {name:'ANDOVER', w:100, h:150, pw:100, ph:150, copies:2, start0:5001, title:'ANDOVER FABRICS INC'},
 };
 const DEFAULT_SHEET = 'https://docs.google.com/spreadsheets/d/1ztYUf6H94AJldT0L_8XWu14e6CoOYJiwOS6VwhD1qQM/edit?usp=sharing';
 const S = {sheetUrl:localStorage.getItem('cm_sheet') || DEFAULT_SHEET, srcLabel:'', showAllColls:false, advOpen:'', db:(() => { try { return JSON.parse(localStorage.getItem('cm_bcdb') || 'null'); } catch (_) { return null; } })(), dbMsg:'', dbColl:'', mode:localStorage.getItem('cm_mode') === 'drop' ? 'drop' : 'main', blankNo:false, noBc:false, brand:localStorage.getItem('cm_brand') === 'andover' ? 'andover' : 'riley', items:[], mix:{}, sel:new Set(), po:'', coll:'', style:'A', start0:localStorage.getItem('cm_brand') === 'andover' ? 5001 : 1001, hundred:true, setupOpen:true, range:false, anchor:0, sheet:null, toast:null, msg:'', pdfUrl:'', pdfName:'', pdfLabels:0};
@@ -249,9 +249,9 @@ function dropOps(brand, e) {
     t(L, 81, 'C/T NO :', F, true, 30, 9, 1);   // 번호는 비워 둔다 (수기)
     t(L, 92.5, 'MADE IN KOREA', F, true, 70, 9, 1);
   } else {
-    const L = 10, W = B.w - 2 * L, F = 10, UR = L + 71.6, VR = L + 52.9;
+    const L = 10, W = B.w - 2 * L, F = 12.5, UR = L + 71.6, VR = L + 52.9;
     let y = 12; const nx = () => { const v = y; y += 10; return v; };
-    pf.titles.forEach(tt => t(L, nx(), tt, 13, true, W, 8, 1));
+    pf.titles.forEach(tt => t(L, nx(), tt, 15.5, true, W, 8, 1));
     [`STYLE: ${pf.style || 'A'}`, `PATTERN: ${it.pattern}`, `COLOR: ${it.color}`, `COLLECTION: ${coll}`, 'ITEM: WOVEN FABRIC 100% COTTON', `PO: ${po}`].forEach(x => t(L, nx(), x, F, false, W, 6.5, 2));
     const unit = pf.unit || 'YDS';
     [['TOTAL PCS:', it.pcs, 'PCS'], [`TOTAL ${unit}:`, it.yds ? fmtN(it.yds) : '', unit], ['GROSS WEIGHT:', '21.50', 'KG'], ['NET WEIGHT:', '19.50', 'KG']].forEach(([lab, val, un]) => {
@@ -359,13 +359,13 @@ function labelOps(brand, e) {
     if (showBc) { if (bc.digits.length === 12) upcBlockOps(ops, 'riley', bc.digits, it.code, 90.0, 58.5); else barcodeOps(ops, bc.digits, 88, 58, 24, 0.52, 9); }
   } else {
     const k = 0.773, WPT = B.w / PT, HPT = B.h / PT, xoff = (WPT - 293 * k) / 2, top0 = (HPT - 491 * k) / 2;   // 참고본 한 줄 블록(293×491pt)을 라벨에 맞춰 줄임
-    const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (top0 + (yr - 49.6) * k) * PT, Z = sz => sz * k, W2 = B.w - 2 * X(52);
-    const T = (xr, yr, str, size, bold, maxW, minSz, lines) => putText(ops, X(xr), Yb(yr), str, Z(size), bold, maxW || (B.w - X(xr) - 6), minSz || 6, lines || 1);
+    const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (top0 + (yr - 49.6) * k) * PT, Z = sz => sz * k * 1.27, W2 = B.w - X(52) - 5;
+    const T = (xr, yr, str, size, bold, maxW, minSz, lines) => putText(ops, X(xr), Yb(yr), str, Z(size), bold, maxW || (B.w - X(xr) - 5), minSz || 6, lines || 1);
     const TR = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr) - textW(str, Z(size), bold), y:Yb(yr), s:String(str), size:Z(size), bold}); };
     T(52, 61.9, B.title, 17.1, true, W2, 9);
     T(52, 134.2, `STYLE: ${S.style}`, 13.4, false, W2, 7);
     T(52, 172.1, `CATEGORY: ${it.code}`, 13.4, false, W2, 6.5, 2);
-    T(52, 208.9, `COLLECTION: ${coll}`, 9.1, false, W2, 5.5, 2);
+    T(52, 208.9, `COLLECTION: ${coll}`, 11.4, false, W2, 6, 2);
     T(52, 259.9, 'BARCODE:', 13.4, false, 40, 7);
     if (showBc) { if (bc.digits.length === 12) upcBlockOps(ops, 'andover', bc.digits, it.code, X(178.7), Yb(227.4)); else barcodeOps(ops, bc.digits, 38, 56, 16, 0.5, 8); }
     T(52, 310.2, 'ITEM: WOVEN FABRIC 100% COTTON', 13.4, false, W2, 7);
@@ -378,17 +378,18 @@ function labelOps(brand, e) {
   }
   return ops;
 }
-function svgOf(brand, e, scale) {
+function svgOf(brand, e, scale, rot) {
   const B = BRANDS[brand], ops = labelOps(brand, e);
   const body = ops.map(o => o.t === 'rect'
     ? `<rect x="${o.x.toFixed(3)}" y="${o.y.toFixed(3)}" width="${o.w.toFixed(3)}" height="${o.h.toFixed(3)}" fill="#000"/>`
     : `<text x="${o.x.toFixed(2)}" y="${o.y.toFixed(2)}" font-size="${(o.size * PT).toFixed(3)}" font-family="Helvetica,Arial,sans-serif" font-weight="${o.bold ? 700 : 400}">${esc(o.s)}</text>`).join('');
+  if (rot && B.rot) return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.pw} ${B.ph}" width="${B.pw}mm" height="${B.ph}mm"><g transform="translate(0 ${B.ph}) rotate(-90)">${body}</g></svg>`;   // 인쇄용: 라벨을 90도 돌려 세로 용지(100x150)에 싣는다
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${B.w} ${B.h}" width="${scale ? B.w * scale : B.w}${scale ? '' : 'mm'}" height="${scale ? B.h * scale : B.h}${scale ? '' : 'mm'}">${body}</svg>`;
 }
 
 // ---------- PDF (라벨 1장 = 1페이지, 크기는 라벨 그대로) ----------
 function buildPdf(brand, entries) {
-  const B = BRANDS[brand], W = B.w * MM, H = B.h * MM, parts = [], offs = [];
+  const B = BRANDS[brand], W = B.pw * MM, H = B.ph * MM, HL = B.h * MM, parts = [], offs = [];
   let len = 0;
   const add = s => { parts.push(s); len += s.length; };
   const obj = (n, s) => { offs[n] = len; add(`${n} 0 obj\n${s}\nendobj\n`); };
@@ -405,9 +406,9 @@ function buildPdf(brand, entries) {
     const key = e.pd ? 'pd|' + e.no + '|' + (e.cons || '') + '|' + e.parts.map(p => p.item.code + ':' + (p.ea || '')).join(',') : e.item.code + '|' + e.no + '|' + (e.ea || '');
     let stream = cache.get(key);
     if (!stream) {
-      stream = '0 g\n' + labelOps(brand, e).map(o => o.t === 'rect'
-        ? `${(o.x * MM).toFixed(2)} ${(H - (o.y + o.h) * MM).toFixed(2)} ${(o.w * MM).toFixed(2)} ${(o.h * MM).toFixed(2)} re f`
-        : `BT /F${o.bold ? 2 : 1} ${o.size} Tf ${(o.x * MM).toFixed(2)} ${(H - o.y * MM).toFixed(2)} Td (${String(o.s).replace(/[^\x20-\x7e]/g, '?').replace(/([\\()])/g, '\\$1')}) Tj ET`).join('\n');
+      stream = (B.rot ? `0 1 -1 0 ${W.toFixed(2)} 0 cm\n` : '') + '0 g\n' + labelOps(brand, e).map(o => o.t === 'rect'
+        ? `${(o.x * MM).toFixed(2)} ${(HL - (o.y + o.h) * MM).toFixed(2)} ${(o.w * MM).toFixed(2)} ${(o.h * MM).toFixed(2)} re f`
+        : `BT /F${o.bold ? 2 : 1} ${o.size} Tf ${(o.x * MM).toFixed(2)} ${(HL - o.y * MM).toFixed(2)} Td (${String(o.s).replace(/[^\x20-\x7e]/g, '?').replace(/([\\()])/g, '\\$1')}) Tj ET`).join('\n');
       cache.set(key, stream);
     }
     obj(pageObj(i), `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W.toFixed(2)} ${H.toFixed(2)}] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${contObj(i)} 0 R >>`);
@@ -642,14 +643,14 @@ function render() {
   const sel = chosen(N), allSel = N.cartons.length > 0 && N.cartons.every(c => S.sel.has(c.no)), labels = labelCount(sel), redo = sel.filter(c => done.has(c.no)).length;
   const bcBad = S.noBc || S.mode === 'drop' ? [] : S.items.filter(it => !normBarcode(it.barcode).ok);
   let h = '';
-  if (S.test) h += `<div class="card" style="border:2px solid #e8590c;background:#fff8f0"><div style="font-weight:800;font-size:19px;margin-bottom:6px">🧪 Zebra 출력 시험 (샘플 값)</div><div style="font-size:15px;line-height:1.65">회사 데이터가 아닌 샘플 라벨입니다. <b>${BRANDS[S.test].name}</b> ${BRANDS[S.test].w}×${BRANDS[S.test].h}mm · 카톤당 <b>${BRANDS[S.test].copies}장</b>.<br>① Zebra Print 앱에서 프린터 추가 → 용지 크기 <b>${BRANDS[S.test].w}×${BRANDS[S.test].h}mm</b>, 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>, 매수 <b>1</b><br>② 아래에서 <b>PDF 저장 → 공유 → Zebra Print</b> 또는 <b>인쇄하기</b><br>③ 확인: 장수 <b>${BRANDS[S.test].copies}장</b> · 방향/위치 · 글자 잘림 · 바코드 스캔</div><div class="actions" style="margin-top:8px"><button class="g" data-a="testsw" data-b="riley">${S.test === 'riley' ? '✔ ' : ''}라일리 샘플</button><button class="g" data-a="testsw" data-b="andover">${S.test === 'andover' ? '✔ ' : ''}앤도버 샘플</button><button class="g" data-a="testmore">3카톤 선택</button><button class="g" data-a="testexit">시험 끝내기</button></div></div>`;  // 1. 설정 (불러온 뒤에는 한 줄로 접는다)
+  if (S.test) h += `<div class="card" style="border:2px solid #e8590c;background:#fff8f0"><div style="font-weight:800;font-size:19px;margin-bottom:6px">🧪 Zebra 출력 시험 (샘플 값)</div><div style="font-size:15px;line-height:1.65">회사 데이터가 아닌 샘플 라벨입니다. <b>${BRANDS[S.test].name}</b> ${BRANDS[S.test].pw}×${BRANDS[S.test].ph}mm · 카톤당 <b>${BRANDS[S.test].copies}장</b>.<br>① Zebra Print 앱에서 프린터 추가 → 용지 크기 <b>${BRANDS[S.test].pw}×${BRANDS[S.test].ph}mm</b>, 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>, 매수 <b>1</b><br>② 아래에서 <b>PDF 저장 → 공유 → Zebra Print</b> 또는 <b>인쇄하기</b><br>③ 확인: 장수 <b>${BRANDS[S.test].copies}장</b> · 방향/위치 · 글자 잘림 · 바코드 스캔</div><div class="actions" style="margin-top:8px"><button class="g" data-a="testsw" data-b="riley">${S.test === 'riley' ? '✔ ' : ''}라일리 샘플</button><button class="g" data-a="testsw" data-b="andover">${S.test === 'andover' ? '✔ ' : ''}앤도버 샘플</button><button class="g" data-a="testmore">3카톤 선택</button><button class="g" data-a="testexit">시험 끝내기</button></div></div>`;  // 1. 설정 (불러온 뒤에는 한 줄로 접는다)
   if (curStep() === 3) {
     h += `<div class="card summ"><div><b>${B.name}</b> ${S.mode === 'drop' ? '드롭십' : S.pdrop ? '프리컷 드롭십' + (S.cons ? ' · ' + esc(S.cons) : '') : '본선적'}${S.mode === 'main' && S.blankNo ? ' · 번호 비움' : ''} ${S.mode === 'drop' ? '' : ` · PO ${esc(S.po) || '–'}`} · ${S.items.length}${S.mode === 'drop' ? '건' : '품목'} · ${N.cartons.length}카톤</div><button class="g" style="white-space:nowrap" data-a="setup">설정 변경</button></div>`;
   } else {
     const ho = handoffInfo();
     if (ho) h += `<div class="card" style="border:2px solid #1d6b3a"><div style="font-weight:800;margin-bottom:4px">📦 패킹앱에서 보낸 작업</div><div style="font-size:15px;margin-bottom:8px">${esc(ho.label)} · PO ${esc(ho.po) || '–'} · ${ho.items}품목 · ${ho.cartons}카톤 · ${esc(ho.when)}<br><small style="color:#555">패킹앱에서 정한 카톤 번호와 수량 그대로 가져옵니다. 같은 번호에 여러 품목이면 믹스로 처리됩니다.</small></div><button class="p" data-a="handoff" style="width:100%">이 작업으로 라벨 만들기</button></div>`;
     h += `<div class="card"><h2><i>1</i>어떤 라벨을 만드나요?</h2><div class="seg">
-      <button data-a="brand" data-b="riley" class="${S.brand === 'riley' ? 'on' : ''}">라일리<small>가로 15×10cm · 카톤당 4장</small></button>
+      <button data-a="brand" data-b="riley" class="${S.brand === 'riley' ? 'on' : ''}">라일리<small>가로 라벨 · 용지 10×15cm · 카톤당 4장</small></button>
       <button data-a="brand" data-b="andover" class="${S.brand === 'andover' ? 'on' : ''}">앤도버<small>세로 10×15cm · 카톤당 2장</small></button></div>
       <div class="seg" style="margin-top:8px">
       <button data-a="mode" data-m="main" class="${S.mode === 'main' ? 'on' : ''}">본선적<small>카톤 번호를 라벨에 인쇄</small></button>
@@ -669,7 +670,16 @@ function render() {
         }
         h += `</div>`;
       } else {
-        h += `<div class="card"><h2><i>2</i>엑셀 파일을 고르세요</h2><label class="file">엑셀(.xlsx) 또는 CSV 선택<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label></div>`;
+        const man = S.man || [], mi = (f, ph, w) => `<input type="text" data-f="mf_${f}" value="${esc(S['mf_' + f] || '')}" placeholder="${ph}" style="${w ? 'width:' + w : ''}">`;
+        h += `<div class="card"><h2><i>2</i>직접 입력하거나 파일을 고르세요</h2>
+          <div class="row2"><div><label class="sm">BUYER (2GZ · JN · NUTEX · ADV · MAKOWER)</label>${mi('buyer', '예: 2GZ')}</div><div><label class="sm">PO</label>${mi('po', 'PO 번호')}</div></div>
+          <div class="row2"><div><label class="sm">DSN(패턴)</label>${mi('pattern', '예: 10001')}</div><div><label class="sm">COLOR</label>${mi('color', '예: NAVY')}</div></div>
+          <div class="row2"><div><label class="sm">PCS</label><input type="number" inputmode="numeric" data-f="mf_pcs" value="${esc(S.mf_pcs || '')}"></div><div><label class="sm">총 YDS(MTS)</label><input type="number" inputmode="decimal" data-f="mf_yds" value="${esc(S.mf_yds || '')}"></div><div><label class="sm">카톤 수</label><input type="number" inputmode="numeric" data-f="mf_cartons" value="${esc(S.mf_cartons || '')}"></div></div>
+          ${S.brand === 'andover' ? `<label class="sm">COLLECTION</label>${mi('coll', '컬렉션 이름')}` : ''}
+          <div class="actions"><button class="g" data-a="mfadd">＋ 이 줄 추가</button></div>
+          ${man.length ? `<div class="ctbl" style="margin-top:8px">${man.map((r, i) => `<div class="crow"><span>${esc(r.buyer)} · ${esc(r.code)} · ${r.cartons}카톤</span><button class="g" data-a="mfdel" data-i="${i}" style="height:40px">삭제</button></div>`).join('')}</div><div class="actions"><button class="p" data-a="mfgo">이 ${man.length}건으로 계속 →</button></div>` : ''}
+          <div style="margin:12px 0 6px;color:#667;font-size:14px">또는 엑셀/CSV 파일</div>
+          <label class="file">엑셀(.xlsx) 또는 CSV 선택<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label></div>`;
       }
       if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
       if (S.pickColls) h += `<div class="chips">${S.pickColls.map((c, i) => `<button data-a="pickcoll" data-i="${i}">${esc(c)}</button>`).join('')}</div>`;
@@ -679,7 +689,7 @@ function render() {
         ${S.mode === 'main' ? `<label class="file" style="margin-top:10px">엑셀(.xlsx) 또는 CSV 파일로 시작<input id="file" type="file" accept=".xlsx,.csv,.txt" hidden></label>` : ''}
         <div class="actions" style="margin-top:0"><button class="g" data-a="tpl">양식 받기(CSV)</button><button class="g" data-a="demo">샘플로 시험</button></div>
         ${S.mode === 'main' ? `<label class="sm">본사 바코드 시트 주소 (바뀐 경우에만)</label><div class="row2"><div style="flex:3"><input type="text" data-f="sheetUrl" value="${esc(S.sheetUrl)}"></div><div><button class="g" style="width:100%" data-a="sheetload">저장 후 불러오기</button></div></div>` : ''}
-        <details class="more" style="margin-top:10px"><summary>안드로이드 Zebra 출력 준비 (처음 한 번)</summary><small style="display:block;line-height:1.7;color:#445">1. 구글 플레이에서 <b>Zebra Print</b> 앱을 설치합니다 (안드로이드 10 이상).<br>2. 앱 첫 화면에서 <b>프린터 추가</b> → 블루투스(클래식)·USB·네트워크 중 하나로 연결합니다.<br>3. 프린터 옆 설정에서 용지 크기를 라벨 크기로 넣습니다 — 라일리 <b>150×100mm</b>, 앤도버 <b>100×150mm</b>. 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>.<br>4. 이 페이지에서 <b>PDF 저장</b> → <b>공유 → Zebra Print</b> (또는 <b>인쇄하기</b> → Zebra Print).<br>※ 앱의 매수는 1로 두세요. 라일리 4장·앤도버 2장은 이미 들어 있습니다.</small></details><small style="color:#667;display:block;margin-top:8px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small></details>`;
+        <details class="more" style="margin-top:10px"><summary>안드로이드 Zebra 출력 준비 (처음 한 번)</summary><small style="display:block;line-height:1.7;color:#445">1. 구글 플레이에서 <b>Zebra Print</b> 앱을 설치합니다 (안드로이드 10 이상).<br>2. 앱 첫 화면에서 <b>프린터 추가</b> → 블루투스(클래식)·USB·네트워크 중 하나로 연결합니다.<br>3. 프린터 옆 설정에서 용지 크기를 라벨 크기로 넣습니다 — 라일리·앤도버 모두 <b>100×150mm</b> (라일리는 가로 라벨을 돌려서 인쇄). 미디어 유형 <b>간격/노치</b>, 미디어 처리 <b>페이지에 맞추기</b>.<br>4. 이 페이지에서 <b>PDF 저장</b> → <b>공유 → Zebra Print</b> (또는 <b>인쇄하기</b> → Zebra Print).<br>※ 앱의 매수는 1로 두세요. 라일리 4장·앤도버 2장은 이미 들어 있습니다.</small></details><small style="color:#667;display:block;margin-top:8px">${S.mode === 'drop' ? '열: BUYER(2GZ·JN·NUTEX·ADV·MAKOWER…) · PO · PATTERN(DSN) · COLOR · PCS · YDS(총 야드) · CARTONS(카톤 수) · COLLECTION(앤도버)' : '열: ITEM · BARCODE · CARTONS(카톤 수) · QTY(카톤당 수량, 선택) · PO · COLLECTION · START(시작번호, 선택)'}</small></details>`;
     } else {
       h += `<div class="card summ"><div>${S.srcLabel && S.mode === 'main' ? `<small style="color:#667">선택한 컬렉션</small><br><b>${esc(S.srcLabel)}</b> · 품목 ${S.items.length}개` : `불러온 <b>${S.items.length}</b>${S.mode === 'drop' ? '건' : '품목'}`}</div><button class="g" style="white-space:nowrap" data-a="resetitems">다시 고르기</button></div>`;
       if (S.msg) h += `<div class="warn">${esc(S.msg)}</div>`;
@@ -732,7 +742,7 @@ function render() {
       <div style="font-size:14px;margin:4px 0 10px">${esc(S.pdfName)} · ${S.pdfLabels}장</div>
       <div class="actions"><a class="p" style="display:flex;align-items:center;justify-content:center;text-decoration:none" href="${S.pdfUrl}" download="${esc(S.pdfName)}">저장 / 열기</a><button class="p" style="background:#14213d" data-a="share">공유 → 프린터 앱</button></div>
       <button class="g redobtn" style="width:100%;margin-top:8px;min-height:48px" data-a="redo">🔁 낱장만 다시 뽑기</button>
-      <small style="display:block;margin-top:8px;color:#445;line-height:1.6">① <b>공유 → Zebra Print</b> 를 누르거나, ② 저장한 PDF 를 열어 <b>인쇄 → Zebra Print</b> 를 고르세요.<br>Zebra Print 앱 설정(처음 한 번): 용지 크기 <b>${B.w}×${B.h}mm</b> · 미디어 유형 <b>간격/노치</b> · 미디어 처리 <b>페이지에 맞추기</b>. 블루투스는 <b>클래식</b> 연결이어야 합니다.<br>앱의 <b>매수는 1</b> 로 두세요 (${B.copies}장은 PDF 에 이미 들어 있습니다).</small></div>`;
+      <small style="display:block;margin-top:8px;color:#445;line-height:1.6">① <b>공유 → Zebra Print</b> 를 누르거나, ② 저장한 PDF 를 열어 <b>인쇄 → Zebra Print</b> 를 고르세요.<br>Zebra Print 앱 설정(처음 한 번): 용지 크기 <b>${B.pw}×${B.ph}mm</b> · 미디어 유형 <b>간격/노치</b> · 미디어 처리 <b>페이지에 맞추기</b>. 블루투스는 <b>클래식</b> 연결이어야 합니다.<br>앱의 <b>매수는 1</b> 로 두세요 (${B.copies}장은 PDF 에 이미 들어 있습니다).</small></div>`;
   if (S.toast) h += `<div class="toast${S.pdfUrl || S.sheet ? ' top' : ''}">${esc(S.toast.text)}<button data-a="undo">되돌리기</button></div>`;
   const keep = document.activeElement?.dataset?.f;
   $('#app').innerHTML = h;
@@ -972,9 +982,9 @@ document.addEventListener('click', async e => {
   if (a === 'blankprint' || a === 'blankpdf') {
     const Bk = BRANDS[S.brand], ents = blankEntries(); if (!ents.length) return;
     if (a === 'blankprint') {
-      $('#printArea').innerHTML = ents.map(en => Array.from({length:Bk.copies}, () => svgOf(S.brand, en)).join('')).join('');
+      $('#printArea').innerHTML = ents.map(en => Array.from({length:Bk.copies}, () => svgOf(S.brand, en, 0, true)).join('')).join('');
       let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
-      st.textContent = `@page{size:${Bk.w}mm ${Bk.h}mm;margin:0}`;
+      st.textContent = `@page{size:${Bk.pw}mm ${Bk.ph}mm;margin:0}`;
       setTimeout(() => print(), 150); return;
     }
     if (S.pdfUrl) URL.revokeObjectURL(S.pdfUrl);
@@ -1007,6 +1017,14 @@ document.addEventListener('click', async e => {
   if (a === 'handoff') { if (!takeHandoff()) { S.msg = '패킹앱에서 보낸 작업을 읽지 못했습니다'; } else defaultSel(); return render(); }
   if (a === 'setup') { if (S.setupOpen && S.items.length) { S.setupOpen = false; defaultSel(); } else S.setupOpen = true; if (!S.setupOpen) window.scrollTo({top:0}); }
   if (a === 'nobc') { S.noBc = b.dataset.v ? b.dataset.v === '1' : !S.noBc; S.toast = {text:S.noBc ? '바코드 없이 출력합니다 (자리는 비워 둠)' : '바코드를 넣어 출력합니다', undo:null}; clearTimeout(S.tt); S.tt = setTimeout(() => { S.toast = null; render(); }, 3500); }
+  if (a === 'mfadd') {
+    const g = k => String(S['mf_' + k] || '').trim(), pat = g('pattern').toUpperCase(), col = g('color').toUpperCase();
+    if (!pat && !col) { S.msg = 'DSN(패턴)이나 COLOR 를 입력하세요'; return render(); }
+    (S.man = S.man || []).push({code:`${pat} ${col}`.trim(), barcode:'', buyer:g('buyer'), po:g('po'), pattern:pat, color:col, pcs:g('pcs'), yds:g('yds'), cartons:Math.max(1, Math.round(+g('cartons')) || 1), coll:g('coll') || S.coll || '', start:0});
+    ['pattern', 'color', 'pcs', 'yds', 'cartons'].forEach(k => S['mf_' + k] = ''); S.msg = ''; return render();
+  }
+  if (a === 'mfdel') { S.man.splice(+b.dataset.i, 1); return render(); }
+  if (a === 'mfgo') { const m = S.man.slice(); S.man = []; return load(m); }
   if (a === 'demo') { S.po = S.po || 'TEST-5000'; if (S.brand === 'andover') S.coll = S.coll || 'SAMPLE COLLECTION BY TEST'; load(parseRows(parseCsv(demoOf()))); S.setupOpen = true; return render(); }
   if (a === 'tpl') { const url = URL.createObjectURL(new Blob(['﻿' + demoOf()], {type:'text/csv'})); const x = document.createElement('a'); x.href = url; x.download = `카톤마크_양식_${BRANDS[S.brand].name}_${S.mode === 'drop' ? '드롭십' : '본선적'}.csv`; x.click(); return; }
   // 번호표 선택
@@ -1070,9 +1088,9 @@ document.addEventListener('click', async e => {
     const B = BRANDS[S.brand], ents = rdEntries(N), lb = rdLabels(ents); if (!ents.length) return;
     const nos = [...new Set(ents.map(e => e.no))];
     if (a === 'rdprint') {
-      $('#printArea').innerHTML = ents.map(en => Array.from({length:en.copies}, () => svgOf(S.brand, en)).join('')).join('');
+      $('#printArea').innerHTML = ents.map(en => Array.from({length:en.copies}, () => svgOf(S.brand, en, 0, true)).join('')).join('');
       let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
-      st.textContent = `@page{size:${B.w}mm ${B.h}mm;margin:0}`;
+      st.textContent = `@page{size:${B.pw}mm ${B.ph}mm;margin:0}`;
       S.rd = null; render(); setTimeout(() => print(), 150); return;
     }
     const blob = buildPdf(S.brand, ents);
@@ -1085,9 +1103,9 @@ document.addEventListener('click', async e => {
     const ents = list.flatMap(entriesOf), redo = list.filter(c => doneSet().has(c.no)).length;
     if (redo && !confirm(`이미 출력한 카톤 ${redo}개가 들어 있습니다.\n그래도 다시 출력할까요?`)) return;
     if (a === 'print') {
-      $('#printArea').innerHTML = ents.map(en => Array.from({length:B.copies}, () => svgOf(S.brand, en)).join('')).join('');
+      $('#printArea').innerHTML = ents.map(en => Array.from({length:B.copies}, () => svgOf(S.brand, en, 0, true)).join('')).join('');
       let st = document.getElementById('pgstyle'); if (!st) { st = document.createElement('style'); st.id = 'pgstyle'; document.head.appendChild(st); }
-      st.textContent = `@page{size:${B.w}mm ${B.h}mm;margin:0}`;
+      st.textContent = `@page{size:${B.pw}mm ${B.ph}mm;margin:0}`;
       markDone(list); render();
       setTimeout(() => print(), 150); return;
     }
