@@ -591,7 +591,7 @@ const RCODE = /^[A-Z0-9]+-\d{5,6}(-[A-Z]{2,4})?$/i;
 const rilPo = r => S.brand === 'riley' && r && RCODE.test(String(r.coll || '').trim()) ? String(r.coll).trim().toUpperCase() : (r ? r.po || '' : '');
 const LEARN = '@RILEY-ITEMS';   // learned Riley item barcodes (repeat orders): hidden from lists, only fills empty barcodes
 const learnedBc = code => { const r = (S.db?.rows || []).find(x => x.coll === LEARN && x.code === String(code).toUpperCase()); return r ? r.barcode : ''; };
-const DROPPO = '@DROP-PO';   // 본사가 오더리스트 '드롭쉽' 블록에서 올린 받는 곳별 드롭십 PO: ITEM='RILEY:2GZ', BARCODE 칸=본선적 그룹명, ORDER, PO
+const DROPPO = '@DROP-PO';   // 본사가 오더리스트 '드롭쉽' 블록에서 올린 받는 곳별 드롭십 PO: ITEM='RILEY:2GZ:오더:PO', ORDER, PO
 const dbColls = () => [...new Set((S.db?.rows || []).filter(r => r.coll !== LEARN && r.coll !== DROPPO).map(lab))];
 const consKey = t => { const u = String(t || '').toUpperCase().replace(/\s+/g, ' ').trim();
   if (/TWO GREEN|2GZ|ZEBRA/.test(u)) return '2GZ'; if (/(^|[^A-Z])JN([^A-Z]|$)|HARPER/.test(u)) return 'JN'; if (/STOF/.test(u)) return 'STOF'; if (/QUILT LOVERS/.test(u)) return 'QLK'; if (/QUILT KOREA/.test(u)) return 'QUILTKOREA';
@@ -600,7 +600,7 @@ const consKey = t => { const u = String(t || '').toUpperCase().replace(/\s+/g, '
 function dropPoFor(order, cons) {
   const key = `${S.brand.toUpperCase()}:${consKey(cons)}`, o = String(order || '').toUpperCase().match(/DC[A-Z]*-\d+/g) || [];
   if (!o.length) return '';
-  return [...new Set((S.db?.rows || []).filter(r => r.coll === DROPPO && r.code === key && o.includes(String(r.ord || '').toUpperCase())).map(r => r.po).filter(Boolean))].join(', ');
+  return [...new Set((S.db?.rows || []).filter(r => r.coll === DROPPO && r.code.startsWith(key + ':') && o.includes(String(r.ord || '').toUpperCase())).map(r => r.po).filter(Boolean))].join(', ');
 }
 function applyDropPo() {
   if (!S.pdrop || !S.db || !S.cons) return 0;
