@@ -297,10 +297,11 @@ function pdropAndover(e) {                     // 참고본: (1201) JN HARPER ·
   const B = BRANDS.andover, parts = e.parts, items = parts.map(p => p.item), cn = pdConsignee(e.cons, 'andover');
   const codes = pdUniq(items.map(i => String(i.code).toUpperCase())), colls = pdUniq(items.map(i => i.title || i.coll || S.coll)), pos = pdUniq(items.map(i => i.po || S.po)).join(', ');
   const total = pdTotal(parts), no = (S.blankNo || e.blank) ? '' : e.no, hasColl = !cn.is2gz && colls.length > 0, WREF = 280, HPT = B.h / PT, WPT = B.w / PT;
+  const FKP = 1.2;                                   // 글자만 키운다 (줄 간격·칸 위치는 그대로)
   const build = k => {
     const maxW = WREF * k * PT, ops = [], rows = [];
     const wrapPref = (pref, list) => {                       // 항목은 쉼표 자리에서만 줄을 바꾼다 (참고본과 같게). 한 줄에 안 들어가면 12.2 → 11 → 10pt 로 줄여 본다
-      for (const base of [12.2, 11.0, 10.0]) { const size = base * k, pw = textW(pref, size, false), room = Math.max(10, maxW - pw), one = list.join(', ');
+      for (const base of [12.2, 11.0, 10.0]) { const size = base * k * FKP, pw = textW(pref, size, false), room = Math.max(10, maxW - pw), one = list.join(', ');
         if (textW(one, size, false) <= room) return {pref, pw, ls:[one], size};
         if (base === 10.0) { const ls = []; let cur = '';
           list.forEach((tok, i) => { const piece = tok + (i < list.length - 1 ? ',' : ''), cand = cur ? cur + ' ' + piece : piece;
@@ -320,7 +321,7 @@ function pdropAndover(e) {                     // 참고본: (1201) JN HARPER ·
   let k = 0.83, L = build(k); const inkH = L2 => (L2.last + 0.22 * 13.4 + 0.72 * 17.2) * k, avail = HPT - 2 * (8 / PT);
   if (inkH(L) > avail) { k *= avail / inkH(L); L = build(k); }
   const xoff = (WPT - 282 * k) / 2, yoff = (HPT - inkH(L)) / 2 + 0.72 * 17.2 * k, ops = [];
-  const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (yoff + yr * k) * PT, S1 = (sz) => sz * k;
+  const X = xr => (xoff + (xr - 52) * k) * PT, Yb = yr => (yoff + yr * k) * PT, S1 = (sz) => sz * k * FKP;
   const T = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
   const TR = (xr, yr, str, size, bold) => { if (str) ops.push({t:'text', x:X(xr) - textW(str, S1(size), !!bold), y:Yb(yr), s:String(str), size:S1(size), bold:!!bold}); };
   const fitSz = (str, xr, base, bold, minK) => { const room = B.w - X(xr) - 7, w = textW(str, S1(base), bold); return w > room ? Math.max(base * room / w, base * minK) : base; };   // 라벨 오른쪽 끝에서 7mm 안쪽에 들어오게 글자 크기를 줄인다
