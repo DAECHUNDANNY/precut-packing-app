@@ -2380,7 +2380,9 @@ function excelHtml(bytes, name, notes) {
 // ---------- 결과 내보내기: 미리보기 -> PDF 저장 -> 카톡 ----------
 let ready = [], making = 0;                     // 미리보기를 여는 순간 파일을 만들어 둔다
 async function exportFiles() {
-  const base = `프리컷패킹리스트_${(job.orders ? `${job.orders[0]}외${job.orders.length-1}` : job.order || who(job.label) || '결과').replace(/[\/:*?"<>|, ]+/g, '_')}_${String(job.date).split('/').map(x => x.padStart(2, '0')).join('')}`;
+  // 파일 이름: 프리컷패킹리스트_(INV# DCU-1873-1) / PRECUT PACKING LIST_(INV# DCU-1873-1)
+  const inv = (job.orders || (job.order ? [job.order] : [...new Set(job.items.flatMap(i => String(i.order || '').split(/[,\s]+/)).filter(Boolean))])).join(', ') || who(job.label) || '결과';
+  const base = `프리컷패킹리스트_(INV# ${inv.replace(/[\\/:*?"<>|]+/g, '_').replace(/\.{2,}/g, '.').slice(0, 80).trim()})`;
   const {parts, failed} = await documentParts(), images = parts.flatMap(p => p.images);
   const csv = resultCsv();
   const files = [new File([buildPdf(images, csv)], base + '.pdf', {type:'application/pdf'})];
@@ -2390,7 +2392,7 @@ async function exportFiles() {
       const pj = packingJob(), parts = Packing.split(pj), made = parts.length > 1 ? Packing.book(parts) : Packing.make(pj); notes.push(...made.warnings);   // 합본은 SR 처럼 시트를 나눈다
       const name = base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.xlsx';
       files.push(new File([made.bytes], name, {type:XLSX_TYPE}),
-        new File([excelHtml(made.bytes, name, made.warnings)], base.replace('프리컷패킹리스트', '엑셀받기') + '.html', {type:'text/html'}));
+        new File([excelHtml(made.bytes, name, made.warnings)], base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.html', {type:'text/html'}));
     } catch (e) { notes.push('PACKING LIST 엑셀을 만들지 못했습니다: ' + e.message); }
   }
   const {stop} = check();
@@ -2438,7 +2440,7 @@ async function shareFiles() {
     try {
       await navigator.share({files});
       step(3);
-      shareHelp('보냈습니다. 카톡 대화방에 ' + (files[1] ? 'PDF 와 엑셀받기 파일 <b>두 개</b>가' : 'PDF 가') + ' 있는지 확인해 주세요.');
+      shareHelp('보냈습니다. 카톡 대화방에 ' + (files[1] ? 'PDF 와 PRECUT PACKING LIST 파일 <b>두 개</b>가' : 'PDF 가') + ' 있는지 확인해 주세요.');
       return;
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -2476,7 +2478,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1210-53';
+const VER = '1210-54';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
