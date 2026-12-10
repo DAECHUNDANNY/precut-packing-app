@@ -1800,7 +1800,8 @@ const lastCt = it => Math.max(0, ...rowsOf(it).filter(r => !r.j || (r.own && !r.
 // 이 품목의 다음 카턴 번호: 이어서, 처음이면 100단위(또는 이어서)
 function nextNo(i) {
   let n = baseNo(i);
-  while (job.items.some(x => rowsOf(x).some(r => n >= +r.s && n <= +(r.e || r.s)))) n++;
+  const near = upTo(job.items[i]);
+  while (near.some(x => rowsOf(x).some(r => n >= +r.s && n <= +(r.e || r.s)))) n++;
   return n;
 }
 // 번호대는 포장 순서가 아니라 품목 순서로 정한다 (SR: 5" x001, 10" x101, 2S x201, FQ x301 …)
@@ -1828,16 +1829,42 @@ function groupStarts() {
   });
   return out;
 }
+// 합본: 번호는 구좌 순서를 따른다. 새 번호를 매길 때 뒤 구좌의 번호는 보지 않는다 (뒤 구좌는 orderCombo 가 밀어 준다)
+const upTo = it => job.orders ? job.items.filter(x => job.orders.indexOf(x.order) <= job.orders.indexOf(it.order)) : job.items;
+// 앞 구좌와 번호가 겹치거나 순서가 뒤집힌 구좌를 통째로 다음 번호대로 민다. 합포 줄은 담긴 박스를 따라간다
+function orderCombo(j) {
+  if (!j?.orders) return;
+  const isOwn = r => !r.j || r.own, boxes = {}, off = {}, moved = {...j.moved};
+  j.orders.forEach(o => { boxes[o] = j.items.filter(x => x.order === o).flatMap(x => (x.rows || []).filter(r => r.s && r.ea && isOwn(r))); });
+  let top = 0;
+  j.orders.forEach(o => {
+    if (!boxes[o].length) return;
+    const min = Math.min(...boxes[o].map(r => +r.s)), max = Math.max(...boxes[o].map(r => +(r.e || r.s)));
+    off[o] = top && min <= top ? (j.step === 'seq' ? top + 1 : nextHundred(top)) - min : 0;
+    if (off[o]) moved[o] = min + off[o];
+    top = max + off[o];
+  });
+  if (!Object.values(off).some(Boolean)) return;
+  const has = (o, n) => boxes[o].some(r => n >= +r.s && n <= +(r.e || r.s));
+  const joins = j.items.flatMap(x => (x.rows || []).filter(r => r.s && !isOwn(r)).map(r => {
+    const k = j.orders.indexOf(x.order), near = [x.order, ...j.orders.slice(0, k).reverse(), ...j.orders.slice(k + 1)];
+    return [r, off[near.find(o => has(o, +r.s))] || 0]; }));
+  j.orders.forEach(o => { if (!off[o]) return;
+    boxes[o].forEach(r => { r.s = +r.s + off[o]; if (r.e !== '' && r.e != null) r.e = +r.e + off[o]; });
+    if (j.offBy && j.offBy[o] !== undefined) j.offBy[o] += off[o]; });
+  joins.forEach(([r, d]) => { if (d) r.s = +r.s + d; });
+  j.moved = moved;
+}
 function baseNo(i) {
   const it = job.items[i], own = lastCt(it);
   // 라일리: 다른 품목의 마지막 박스에 이어 담았으면 그 다음 번호
   const carried = job.buyer === 'riley' ? Math.max(0, ...rowsOf(it).filter(r => r.j && !r.own && job.items.some(x => x !== it && rankOf(x) <= rankOf(it) && lastCt(x) === +r.s)).map(r => +r.s)) : 0;
   if (own || carried) return Math.max(own, carried) + 1;
-  const all = Math.max(0, ...job.items.map(lastCt));
+  const all = Math.max(0, ...upTo(it).map(lastCt));
   if (job.step === 'seq') return all ? all + 1 : job.start0;
   if (job.orders) {                       // 여러 구좌를 한 컨테이너에: 넣는 순서대로
     if (!all) return job.start0;
-    const prev = job.items.find(x => lastCt(x) === all);
+    const prev = upTo(it).find(x => lastCt(x) === all);
     return it.small && prev?.small ? all + 1 : Math.floor((all - 1) / 100 + 1) * 100 + 1;
   }
   const mine = Math.max(0, ...job.items.filter(x => groupOf(x) === groupOf(it)).map(lastCt));
@@ -1854,6 +1881,7 @@ function preCard() {
   if (have.length && !job.preSeen) h += `<div class="card pre"><b>${job.pre ? '미리 적은 패킹을 가져왔습니다' : '구좌별로 미리 적은 패킹이 있습니다'}</b> <small>번호는 구좌 순서대로 이어 붙임</small>
     <div>${job.orders.map(o => `${esc(o)} ${srcFor(job.buyer, o) ? range(o) : '없음'}`).join(' · ')}</div>
     <div class="chips"><button data-q="reimport">${job.pre ? '다시 가져오기' : '가져오기'}</button><button data-q="preseen">확인했습니다</button></div></div>`;
+  if (job.moved) h += `<div class="card diff"><b>구좌 순서에 맞춰 번호를 옮겼습니다</b><div>${job.orders.filter(o => job.moved[o]).map(o => `${esc(o)} #${job.moved[o]}~`).join(' · ')}</div><div><small>박스에 이미 번호를 적었다면 고쳐 적으세요</small></div><div class="chips"><button data-q="movedok">확인했습니다</button></div></div>`;
   return h;
 }
 // 라일리 HEADER: SR 66건 모두 컬러마다 2 EA 를 1YD 가 든 마지막 박스에 같이 담았다 → 남은 HEADER 를 한 번에
@@ -1873,7 +1901,7 @@ function headerCard() {
 }
 function addHeaders(order, ct) {
   if (inRun(ct)) { toast(`#${ct} 은 연속(꽉 찬) 박스라 담을 수 없습니다`); return; }
-  const before = JSON.stringify(job.items), at = job.id, list = headersLeft(order);
+  const before = JSON.stringify([job.items, job.offBy]), at = job.id, list = headersLeft(order);
   let own = !inBox(ct).length;
   list.forEach(x => {
     const ea = planEA(x) - total(x), same = rowsOf(x).find(r => +r.s === ct && +(r.e || r.s) === ct);
@@ -1882,13 +1910,13 @@ function addHeaders(order, ct) {
     own = false;
   });
   buzz();
-  toast(`HEADER ${list.length}종을 #${ct} 에 담았습니다`, () => { if (job?.id !== at) return; job.items = JSON.parse(before); save(); render(); });
+  toast(`HEADER ${list.length}종을 #${ct} 에 담았습니다`, () => { if (job?.id !== at) return; [job.items, job.offBy] = JSON.parse(before); delete job.moved; save(); render(); });
 }
 
 // 라일리 1YD 한 번에 담기. SR: 컬러 순서대로 이어서 채우고, 박스에 남은 자리는 다음 컬러가 메운다 (끝 숫자가 같은 것끼리)
 const ydLeft = (order, key) => job.items.filter(x => is1yd(x) && !x.gone && x.order === order && ydKey(x) === key && planEA(x) > total(x));
 function ydPlan(list, cap) {
-  const used = new Set(job.items.flatMap(x => rowsOf(x).flatMap(r => Array.from({length:Math.min(2000, (+r.e || +r.s) - +r.s + 1)}, (_, i) => +r.s + i))));
+  const used = new Set(upTo(list[0]).flatMap(x => rowsOf(x).flatMap(r => Array.from({length:Math.min(2000, (+r.e || +r.s) - +r.s + 1)}, (_, i) => +r.s + i))));
   const free = (n, len) => { while (Array.from({length:len}, (_, i) => n + i).some(c => used.has(c))) n++; return n; };
   const out = []; let n = nextNo(job.items.indexOf(list[0])), open = 0, room = 0, last = 0;
   list.forEach(x => {
@@ -1913,11 +1941,11 @@ function addYd(it) {
   const plan = ydPlan(list, cap), t = Date.now();
   const lines = list.map(x => `${x.name}: ` + plan.out.filter(o => o.x === x).map(o => `#${o.r.s}${o.r.e ? '~' + o.r.e : ''} ${o.r.ea}`).join(', '));
   if (!confirm([`#${plan.first}~${plan.last} 로 담습니다 (박스당 ${cap} EA)`, '', ...lines].join(String.fromCharCode(10)))) return;
-  const before = JSON.stringify(job.items), at = job.id;
+  const before = JSON.stringify([job.items, job.offBy]), at = job.id;
   plan.out.forEach(({x, r}) => { rowsOf(x).push({...r, t}); x.full = cap; });
   (job.ydCap ||= {})[ydKey(it)] = cap;
   buzz();
-  toast(`1YD ${list.length}색을 #${plan.first}~${plan.last} 에 담았습니다`, () => { if (job?.id !== at) return; job.items = JSON.parse(before); save(); render(); });
+  toast(`1YD ${list.length}색을 #${plan.first}~${plan.last} 에 담았습니다`, () => { if (job?.id !== at) return; [job.items, job.offBy] = JSON.parse(before); delete job.moved; save(); render(); });
 }
 
 // 이미 적은 줄 고치기: 수량·박스 수·번호
@@ -1953,7 +1981,7 @@ function addWarnings(it, p) {
   const out = [];
   if (oddEA(it, p.ea)) out.push(`${it.name} 은 ${it.bpu}개가 1 UNIT 입니다. ${p.ea} EA 는 나눠지지 않습니다.`);
   if (!p.j) { const e = +(p.e || p.s), used = [];
-    for (let c = +p.s; c <= e && used.length < 4; c++) if (inBox(c).length) used.push('#' + c);
+    for (let c = +p.s; c <= e && used.length < 4; c++) if (inBox(c).some(x => upTo(it).includes(x.it))) used.push('#' + c);
     if (used.length) out.push(`이미 쓴 카톤 번호입니다: ${used.join(', ')}\n(같이 담은 것이면 취소하고 [번호 지정]을 쓰세요)`); }
   return out;
 }
@@ -2050,6 +2078,7 @@ document.addEventListener('click', e => {
   if (a === 'rowedit') rowEdit = i;
   if (a === 'reclose') rowEdit = -1;
   if (a === 'preseen') job.preSeen = true;
+  if (a === 'movedok') delete job.moved;
   if (a === 'reimport') { if (job.items.some(x => rowsOf(x).length) && !confirm('미리 적은 구좌의 품목은 미리 적은 값으로 바뀝니다.\n(그 사이에 고친 수량도 바뀝니다)\n\n가져올까요?')) return;
     const n = importPre(job); toast(n ? `${n}개 품목을 가져왔습니다` : '가져올 기록이 없습니다'); }
   if (a === 'resave') {
@@ -2111,6 +2140,7 @@ document.addEventListener('click', e => {
     toast(`#${r.s || ''} 줄을 삭제했습니다`, () => { if (job?.id !== at) return; job.items = JSON.parse(before); save(); render(); });
   }
   if (a === 'pdf') return checkedPreview();
+  if (['add', 'resave', 'ydall', 'headers', 'headerspick'].includes(a)) orderCombo(job);
   save(); viewCount();
 });
 
@@ -2481,7 +2511,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1210-57';
+const VER = '1210-58';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
