@@ -1840,6 +1840,35 @@ function preCard() {
     <div class="chips"><button data-q="reimport">${job.pre ? '다시 가져오기' : '가져오기'}</button><button data-q="preseen">확인했습니다</button></div></div>`;
   return h;
 }
+// 라일리 HEADER: SR 66건 모두 컬러마다 2 EA 를 1YD 가 든 마지막 박스에 같이 담았다 → 남은 HEADER 를 한 번에
+const isHeader = it => job.buyer === 'riley' && /^HEADER/i.test(it.kind);
+const headersLeft = order => job.items.filter(x => isHeader(x) && !x.gone && x.order === order && planEA(x) > total(x));
+const headerBox = order => Math.max(0, ...job.items.filter(x => x.order === order && is1yd(x)).flatMap(x => rowsOf(x).flatMap(r => [+r.s, +(r.e || r.s)])).filter(c => !inRun(c)));
+function headerCard() {
+  const it = job.items[tab];
+  if (!isHeader(it) && !is1yd(it)) return '';
+  const list = headersLeft(it.order); if (!list.length) return '';
+  const ct = headerBox(it.order), ea = [...new Set(list.map(x => planEA(x) - total(x)))];
+  const what = `HEADER ${list.length}종${ea.length === 1 ? ` × ${ea[0]} EA` : ''}`;
+  if (!ct) return isHeader(it) ? `<div class="card pre"><b>${what} 남음</b><div>1YD 낱박스를 먼저 넣으면 그 마지막 박스에 한 번에 담을 수 있습니다.</div><div class="chips"><button data-q="headerspick">번호 지정해 한 번에 담기</button></div></div>` : '';
+  if (!isHeader(it) && job.items.some(x => x.order === it.order && is1yd(x) && planEA(x) > total(x))) return '';     // 1YD 를 다 넣기 전에는 마지막 박스를 모른다
+  return `<div class="card pre"><b>${what} 남음</b> <small>1YD 마지막 박스 #${ct}</small>
+    <div class="chips"><button data-q="headers" data-ct="${ct}" style="background:#14213d;color:#fff">#${ct} 에 한 번에 담기</button><button data-q="headerspick">다른 번호</button></div></div>`;
+}
+function addHeaders(order, ct) {
+  if (inRun(ct)) { toast(`#${ct} 은 연속(꽉 찬) 박스라 담을 수 없습니다`); return; }
+  const before = JSON.stringify(job.items), at = job.id, list = headersLeft(order);
+  let own = !inBox(ct).length;
+  list.forEach(x => {
+    const ea = planEA(x) - total(x), same = rowsOf(x).find(r => +r.s === ct && +(r.e || r.s) === ct);
+    if (same) { same.ea = +same.ea + ea; same.t = Date.now(); return; }
+    rowsOf(x).push({s:ct, e:'', ea, mix:true, j:1, t:Date.now(), ...(own ? {own:1, ...(ct !== nextNo(job.items.indexOf(x)) ? {far:1} : {})} : {})});
+    own = false;
+  });
+  buzz();
+  toast(`HEADER ${list.length}종을 #${ct} 에 담았습니다`, () => { if (job?.id !== at) return; job.items = JSON.parse(before); save(); render(); });
+}
+
 // 이미 적은 줄 고치기: 수량·박스 수·번호
 let rowEdit = -1;
 function rowSheet() {
@@ -1914,7 +1943,7 @@ function viewCount() {
   if (job.orders) h += `<div class="ords">${job.orders.map(o => { const own = job.items.filter(x => x.order === o), n = own.filter(x => rowsOf(x).length).length;
     return `<button data-q="order" data-o="${esc(o)}" class="${o === it.order ? 'on' : ''} ${own.length && n === own.length ? 'done' : ''}"><b>${esc(o)}</b><span>${esc(infoOf(o).name) || '–'}</span><small>${n}/${own.length} 품목</small></button>`; }).join('')}</div>`;
   h += `<div class="tabs">${job.items.map((x, i) => job.orders && x.order !== it.order ? '' : `<button data-q="tab" data-i="${i}" class="${i === tab ? 'on' : ''} ${rowsOf(x).length ? 'done' : ''}">${esc(x.name)}${x.color && job.buyer === 'riley' ? '<br><small>' + esc(x.color) + '</small>' : ''}</button>`).join('')}</div>`;
-  h += `<div class="pad qlist">${banner()}${preCard()}<div class="card sum">${job.orders ? `<div class="got">${esc(it.order)} · ${esc(infoOf(it.order).name)}${infoOf(it.order).po ? ' · PO ' + esc(infoOf(it.order).po) : ''}</div>` : ''}<div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
+  h += `<div class="pad qlist">${banner()}${preCard()}${headerCard()}<div class="card sum">${job.orders ? `<div class="got">${esc(it.order)} · ${esc(infoOf(it.order).name)}${infoOf(it.order).po ? ' · PO ' + esc(infoOf(it.order).po) : ''}</div>` : ''}<div class="row"><span class="size" style="font-size:${it.name.length > 9 ? 17 : 24}px">${esc(it.name)}</span>${job.buyer === 'andover' ? `<span>(${it.bpu}개)</span>` : ''}
       <span class="plan">계획 ${plan.toLocaleString()} EA<br><b class="${left < 0 ? 'over' : ''}">${left > 0 ? '남은 ' + left.toLocaleString() : left < 0 ? '+' + (-left).toLocaleString() + ' 초과' : '계획 완료'}</b></span></div>
       <div class="bar"><i style="width:${plan ? Math.min(100, sum / plan * 100) : 0}%"></i></div><div class="got">입력 <b>${sum.toLocaleString()}</b> EA</div>`;
   h += rowsOf(it).map((r, k) => { const n = (+r.e || +r.s) - +r.s + 1;
@@ -2015,6 +2044,8 @@ document.addEventListener('click', e => {
     toast(same ? `#${p.s} 에 합쳐 ${same.ea} EA` : `#${p.s}${p.e ? '~' + p.e : ''} 추가`); const was = pad.mode; resetPad(); save();
     if (was === 'run') { pad.mode = 'one'; pad.ea = ''; pad.field = 'ea'; }   // 연속 다음은 보통 남은 낱박스
   }
+  if (a === 'headers') addHeaders(it.order, +b.dataset.ct);
+  if (a === 'headerspick') { const n = +String(ask('HEADER 를 담을 카톤 번호', headerBox(it.order) || '') || '').replace(/\D/g, ''); if (!n) return; addHeaders(it.order, n); }
   if (a === 'del') {
     rowEdit = -1;
     const before = JSON.stringify(job.items), at = job.id;
@@ -2385,7 +2416,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1208-48';
+const VER = '1210-49';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
