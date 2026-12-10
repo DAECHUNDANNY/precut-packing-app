@@ -2385,7 +2385,8 @@ async function exportFiles() {
     try {                                   // 엑셀은 [파일 저장] 때만 휴대폰에 함께 남긴다
       const pj = packingJob(), parts = Packing.split(pj), made = parts.length > 1 ? Packing.book(parts) : Packing.make(pj); notes.push(...made.warnings);   // 합본은 SR 처럼 시트를 나눈다
       const name = base.replace('프리컷패킹리스트', 'PRECUT PACKING LIST') + '.xlsx';
-      files.push(new File([made.bytes], name, {type:XLSX_TYPE}));
+      files.push(new File([made.bytes], name, {type:XLSX_TYPE}),
+        new File([excelHtml(made.bytes, name, made.warnings)], base.replace('프리컷패킹리스트', '엑셀받기') + '.html', {type:'text/html'}));
     } catch (e) { notes.push('PACKING LIST 엑셀을 만들지 못했습니다: ' + e.message); }
   }
   const {stop} = check();
@@ -2413,7 +2414,7 @@ const step = n => { const s = $('#steps'); if (s) s.innerHTML = ['① 박스 확
 const download = files => files.forEach((f, i) => setTimeout(() => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click();
 }, i * 700));
-// 카톡으로는 PDF 와 [엑셀 받기] HTML 을 한 번에 보낸다 (엑셀·ZIP 은 휴대폰 공유가 막혀 있어 엑셀을 HTML 속에 담는다)
+// 카톡으로는 PDF 와 [엑셀 받기] HTML 을 한 번에 보낸다. ZIP·엑셀은 크롬의 공유 허용 목록에 없어 바로 못 보내므로 바꾸지 말 것
 let agreed = false;
 function shareLabel() { const b = $('#pbar [data-x=share]'); if (b) b.textContent = '카톡으로 보내기'; }
 const inApp = () => /KAKAOTALK|; wv\)|NAVER|Line\//i.test(navigator.userAgent);
@@ -2427,14 +2428,13 @@ async function shareFiles() {
       if (navigator.userActivation && !navigator.userActivation.isActive) return shareHelp('<b>[카톡으로 보내기]</b> 를 한 번 더 눌러 주세요.');
     }
   }
-  const entries = await Promise.all(ready.map(async f => [f.name, new Uint8Array(await f.arrayBuffer())]));
-  const files = [new File([Packing.zip(entries)], ready[0].name.replace(/\.pdf$/, '.zip'), {type:'application/zip'})];     // 수기 패킹리스트 PDF + PRECUT PACKING LIST 엑셀 → ZIP 하나
+  const files = ready.filter(f => /\.(pdf|html)$/.test(f.name));     // PDF + 엑셀받기: 크롬은 ZIP·엑셀 공유를 막는다
   let why = navigator.share ? '이 브라우저는 파일 공유를 받지 않습니다' : '이 브라우저에는 공유 기능이 없습니다';
   if (navigator.canShare?.({files})) {
     try {
       await navigator.share({files});
       step(3);
-      shareHelp('보냈습니다. 카톡 대화방에 ZIP 파일 <b>1개</b>(수기 패킹리스트 PDF + 엑셀)가 있는지 확인해 주세요.');
+      shareHelp('보냈습니다. 카톡 대화방에 ' + (files[1] ? 'PDF 와 엑셀받기 파일 <b>두 개</b>가' : 'PDF 가') + ' 있는지 확인해 주세요.');
       return;
     } catch (e) {
       if (e.name === 'AbortError') return;
@@ -2443,7 +2443,7 @@ async function shareFiles() {
     }
   }
   download(files);
-  shareHelp(`파일을 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 이 ZIP 을 보내 주세요.<br><b>${files.map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
+  shareHelp(`파일을 바로 보내지 못해 다운로드 폴더에 저장했습니다.<br>카톡 대화방 <b>[+] → 파일</b>에서 보내 주세요.<br><b>${files.map(f => esc(f.name)).join('<br>')}</b><br><small>${esc(why)} · ${esc((navigator.userAgent.match(/(SamsungBrowser|KAKAOTALK|Chrome)[\/ ]?[\d.]*/g) || ['기타']).join(' '))}${inApp() ? ' · 앱 속 브라우저' : ''} · ${VER}</small>`);
 }
 // 안내는 사라지지 않게 (현장에서 캡처해 보낼 수 있도록)
 function shareHelp(html) {
@@ -2458,7 +2458,7 @@ document.addEventListener('click', e => {
   saveZip();
 });
 async function saveZip() {                       // PDF·CSV·엑셀을 ZIP 하나로
-  const entries = await Promise.all(ready.map(async f => [f.name, new Uint8Array(await f.arrayBuffer())]));
+  const entries = await Promise.all(ready.filter(f => !/\.html$/.test(f.name)).map(async f => [f.name, new Uint8Array(await f.arrayBuffer())]));
   const zip = new File([Packing.zip(entries)], ready[0].name.replace(/\.pdf$/, '.zip'), {type:'application/zip'});
   download([zip]); step(2); toast('ZIP 1개를 다운로드 폴더에 저장했습니다');
 }
@@ -2472,7 +2472,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1210-51';
+const VER = '1210-52';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
