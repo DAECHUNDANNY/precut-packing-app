@@ -630,7 +630,6 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
   function draw(data) {
     if (data.drop) return drawDrop(data);
     const pages = [], {per, total, mark} = count(data.blocks);
-    const legend = new Set();                     // 합포가 있는 장
     const onPage = [], seen = new Set();          // 장마다 박스 합계 (오른쪽 빨간 숫자의 합)
     const tally = n => { onPage[pages.length - 1] = (onPage[pages.length - 1] || 0) + n; };
     let c, y;
@@ -749,7 +748,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
         } else {
           line(r.x ? r.x.s : null, r.x ? r.x.ea : null, y + 46);
           const m = r.x && mark(r.x);
-          if (m) { text(m, countX, y + 46, 30, {color: m === 'MIX' ? RED : INK, align: 'center'}); if (m === '합포') legend.add(pages.length - 1); }
+          if (m) { text(m, countX, y + 46, 30, {color: m === 'MIX' ? RED : INK, align: 'center'}); }
         }
         y += heightOf(r);
       });
@@ -760,7 +759,6 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
     pages.forEach((canvas, n) => {                     // 장수는 아래 가운데 빨간 글씨
       c = canvas.getContext('2d');
       // 오른쪽 빨간 박스 수 아래: 이 장의 박스 합계 (빈 양식은 손으로 적는 칸)
-      if (legend.has(n)) text('합포 = 이미 센 박스', 60, H - 62, 26, {bold: false});
       rule(1040, H - 122, 1214, 3, RED);
       text('이 장', 1030, H - 66, 30, {color: RED, align: 'right'});
       if (data.blank) rule(1050, H - 60, 1140, 2, RED); else text(num(onPage[n] || 0), 1096, H - 62, 52, {color: RED, align: 'center', max: 100});
@@ -2483,7 +2481,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1210-56';
+const VER = '1210-57';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
