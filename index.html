@@ -580,7 +580,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
           line(X[4], a, RIGHT, a, 3, RED); line(X[4], b, RIGHT, b, 3, RED);
           const mid = (a + b) / 2, mx = isMix(g.ct);
           text('#' + g.ct, X[4] + 50, mid + (mx && b - a >= 100 ? 0 : 15), 44, {color: RED, max: mx && b - a < 100 ? 118 : 160});
-          if (mx) { if (b - a >= 100) text('Mix', X[4] + 52, mid + 40, 34, {color: RED}); else text('Mix', RIGHT, mid + 12, 28, {color: RED, align: 'right'}); }
+          if (mx) { if (b - a >= 100) text('MIX', X[4] + 52, mid + 40, 34, {color: RED}); else text('MIX', RIGHT, mid + 12, 28, {color: RED, align: 'right'}); }
         }
         part = [];
       };
@@ -689,7 +689,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
           if (!k) { text(b.name, 380, y + 42, 38, {max: 215}); if (b.code && String(b.name).toUpperCase().replace(/\s+/g, '').replace('1YDS', '1YD') !== String(b.code).toUpperCase().replace(/\s+/g, '')) text(b.code, 380, y + 74, 26, {color: '#333', max: 232}); }
           text('#' + x.s + (x.e > x.s ? ' ∫ ' + x.e : ''), 620, y + 42, 38, {max: 250});
           text(num(x.ea), 1000, y + 42, 38, {align: 'right'}); text('EA', 1012, y + 42, 32);
-          if (x.j || x.mix) text(x.j ? '합포' : 'MIX', 1140, y + 42, 28, {color: RED, align: 'center'});
+          if (x.j || x.mix) text('MIX', 1140, y + 42, 28, {color: RED, align: 'center'});
           // 드롭십은 이 장에서 처음 나온 박스를 센다
           for (let n = x.s; b.lines && n <= x.e && n - x.s < 3000; n++) if (!seen.has(n)) { seen.add(n); tally(1); }
           y += 58;
@@ -745,7 +745,7 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
           text('(입력 없음)', 620, y + 44, 34, {color: '#777', bold: false});
         } else {
           line(r.x ? r.x.s : null, r.x ? r.x.ea : null, y + 46);
-          if (r.x && (r.x.j || r.x.mix)) text(r.x.j ? '합포' : 'MIX', 1130, y + 46, 30, {color: RED, align: 'center'});
+          if (r.x && (r.x.j || r.x.mix)) text('MIX', countX, y + 46, 30, {color: RED, align: 'center'});
         }
         y += heightOf(r);
       });
@@ -1996,7 +1996,7 @@ function viewCount() {
       <div class="bar"><i style="width:${plan ? Math.min(100, sum / plan * 100) : 0}%"></i></div><div class="got">입력 <b>${sum.toLocaleString()}</b> EA</div>`;
   h += rowsOf(it).map((r, k) => { const n = (+r.e || +r.s) - +r.s + 1;
     const mate = n === 1 ? partners(+r.s) : '';              // 같은 번호를 쓰는 다른 품목 = MIX
-    return `<div class="line"><span class="tag2 ${r.j || mate ? 'j' : ''}">${mate ? 'MIX' : r.j ? '합포' : n > 1 ? '연속' : '낱박스'}</span><span class="no" data-q="rowedit" data-i="${k}">#${r.s}${n > 1 ? '~' + r.e : ''}${mate ? `<small class="mate">+ ${esc(mate)}</small>` : ''}</span><span class="q" data-q="rowedit" data-i="${k}">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
+    return `<div class="line"><span class="tag2 ${r.j || mate ? 'j' : ''}">${mate || r.j ? 'MIX' : n > 1 ? '연속' : '낱박스'}</span><span class="no" data-q="rowedit" data-i="${k}">#${r.s}${n > 1 ? '~' + r.e : ''}${mate ? `<small class="mate">+ ${esc(mate)}</small>` : ''}</span><span class="q" data-q="rowedit" data-i="${k}">${r.ea}${n > 1 ? ' × ' + n : ''} EA</span><button data-q="del" data-i="${k}" aria-label="이 줄 삭제">×</button></div>`; }).join('')
     || '<div class="hint">아래 숫자판으로 수량을 넣고 [추가]를 누르면 카턴 번호가 자동으로 붙습니다.</div>';
   problems(entries().list).forEach(p => h += `<div class="warn">${p}</div>`);
   h += `<div class="chips"><button data-q="next">다음 품목 →</button><button data-q="more">작업 설정</button>${job.buyer === 'riley' ? `<button data-q="acc">${job.acc ? `부자재 ${job.acc} C/T` : '＋ 부자재 카톤'}</button>` : ''}</div></div><div id="setup" hidden>${common()}<div class="chips"><button data-a="delitem">이 품목 빼기</button></div></div></div>`;
@@ -2478,7 +2478,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1210-54';
+const VER = '1210-55';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
@@ -2637,7 +2637,7 @@ function reviewHtml() {
       if (last && last.key === key && last.e === c - 1 && list.length === 1) last.e = c; else runs.push({key, s:c, e:c, list});
     });
     h += '<div class="find"><input id="findct" inputmode="numeric" placeholder="박스 번호 찾기 (예: 5013)"></div>';
-    h += runs.map(r => `<div class="rcard bx ${r.list.length > 1 ? 'mix' : ''}" data-s="${r.s}" data-e="${r.e}"><div class="no">${ctRange(r)}${r.e > r.s ? `<small>${r.e - r.s + 1}박스</small>` : r.list.length > 1 ? '<small>합포</small>' : ''}</div>
+    h += runs.map(r => `<div class="rcard bx ${r.list.length > 1 ? 'mix' : ''}" data-s="${r.s}" data-e="${r.e}"><div class="no">${ctRange(r)}${r.e > r.s ? `<small>${r.e - r.s + 1}박스</small>` : r.list.length > 1 ? '<small>MIX</small>' : ''}</div>
       <div class="in">${r.list.map(v => `<p><span>${esc(v.b.head ? v.b.order + ' ' : '')}${esc(v.b.name)}</span><b>${v.ea.toLocaleString()} EA</b></p>`).join('')}</div></div>`).join('');
     return h;
   }
@@ -2646,7 +2646,7 @@ function reviewHtml() {
     if (b.head && b.head !== head) { h += `<div class="rorder">${esc(b.head)}</div>`; head = b.head; }
     const sum = Sheet.sumEA(b.lines), diff = sum - b.plan, on = isChecked(b);
     h += `<div class="rcard ${on ? 'done' : ''}"><div class="top"><b>${esc(b.name)}</b><span><b>${per[i]}</b> 박스</span></div>
-      ${b.lines.map(x => { const n = x.e - x.s + 1; return `<div class="ln"><span class="no">${ctRange(x)}</span><span class="q">${n > 1 ? `${x.ea.toLocaleString()} EA × ${n}` : `${x.ea.toLocaleString()} EA`}${x.j ? '<em>합포</em>' : x.mix ? '<em>MIX</em>' : ''}</span></div>`; }).join('')}
+      ${b.lines.map(x => { const n = x.e - x.s + 1; return `<div class="ln"><span class="no">${ctRange(x)}</span><span class="q">${n > 1 ? `${x.ea.toLocaleString()} EA × ${n}` : `${x.ea.toLocaleString()} EA`}${x.j || x.mix ? '<em>MIX</em>' : ''}</span></div>`; }).join('')}
       <div class="tot"><span>Total</span><b>${sum.toLocaleString()} EA</b></div>
       ${b.plan && diff ? `<div class="diff">계획 ${b.plan.toLocaleString()} EA · ${diff > 0 ? '+' : ''}${diff.toLocaleString()}</div>` : ''}
       <div class="act"><button data-fix="${b.index}">고치기</button><button class="chk" data-chk="${i}">${on ? '✓ 확인함' : '박스와 맞으면 확인'}</button></div></div>`;
