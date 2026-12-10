@@ -590,7 +590,10 @@ body.preview #sheets{display:block;background:#eef0f4;padding:100px 0 30px;min-h
         const mid = y + h / 2 + 11, packed = r.packs.reduce((s, p) => s + p.ea, 0), want = r.qty * (r.bpu || 1);
         const nos = String(r.order).split(', ');          // 구좌가 여럿이면 줄을 나눠 칸 안에
         nos.forEach((no, i) => text(no, (X[1] + X[2]) / 2, mid + (i - (nos.length - 1) / 2) * (nos.length > 1 ? 23 : 0), nos.length > 1 ? 24 : 28, {align: 'center', max: 178}));
-        text(r.code, (X[2] + X[3]) / 2, mid, 30, {align: 'center', max: 362});
+        if (r.name && r.name !== r.code) {          // 큰 분류 + 그 아래 품목명
+          text(r.name, (X[2] + X[3]) / 2, mid - 16, 24, {align: 'center', max: 362});
+          text(r.code, (X[2] + X[3]) / 2, mid + 11, 28, {align: 'center', max: 362});
+        } else text(r.code, (X[2] + X[3]) / 2, mid, 30, {align: 'center', max: 362});
         text(num(r.qty), X[4] - 18, mid, 32, {align: 'right'});
         // 다 담았으면 ✓, 아니면 수량 앞에 모자란 내용을 적는다
         if (packed && packed >= want) text('✓', X[3] + 22, mid, 36, {color: RED});
@@ -2170,6 +2173,17 @@ function resultCsv() {          // 본사 변환용. PACKING LIST 를 만드는 
   return rows.length > 1 ? '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n') : '';
 }
 // ---------- 서류 그림: 손으로 쓰던 배치(sheet.js). 드롭십은 이것을 PDF 로, SR PACKING LIST 는 엑셀로 보낸다 ----------
+// 패킹리스트 품목 칸: 큰 분류(5", Jelly Roll …)를 적고 그 아래에 프리컷 리스트 품목명
+function category(kind) {
+  const k = itemName(kind);
+  if (job.buyer === 'riley') {
+    if (k.startsWith('1YD')) return '1YD';
+    if (k.startsWith('HEADER')) return 'HEADER';
+    if (k.startsWith('1P')) return k.includes('PANEL') ? 'PANEL' : '1P';
+    if (k.startsWith('KT')) return 'KIT';
+  }
+  return rawInfo(job.buyer, kind).name;
+}
 function sheetData() {
   const {list} = entries();
   const blocks = job.items.map((it, i) => {
@@ -2177,7 +2191,7 @@ function sheetData() {
     const order = job.order || it.order;
     const head = job.orders ? [order, infoOf(order).po ? 'PO #' + infoOf(order).po : '', infoOf(order).name].filter(Boolean).join('   ')
       : job.drop && job.mode !== 'none' ? it.order : '';
-    return {key:`${i}|${it.order}|${it.kind}`, index:i, order:it.order, head, code:itemName(it.kind), name:it.name, color:it.color, bpu:it.bpu, plan:job.mode === 'pack' ? it.units * it.bpu : planEA(it),
+    return {key:`${i}|${it.order}|${it.kind}`, index:i, order:it.order, head, code:itemName(it.kind), name:category(it.kind), color:it.color, bpu:it.bpu, plan:job.mode === 'pack' ? it.units * it.bpu : planEA(it),
       lines:[...list[i]].sort((a, b) => a.s - b.s).map(x => ({s:x.s, e:x.e, ea:x.ea, mix:!!x.mix, j:x.e === x.s && joined.has(x.s)})), gone:it.gone};
   }).filter(b => b.lines.length);
   const orders = job.orders ? job.orders.join(', ') : job.order || [...new Set(job.items.flatMap(i => i.order.split(/[,\s]+/)))].filter(Boolean).join(', ');
@@ -2186,7 +2200,7 @@ function sheetData() {
   const title = job.drop ? `${buyerName} 드롭십 ${who(job.label)}` : buyerName;
   // 드롭십 담기는 주간 리스트에 표시하던 모양으로: 안 담은 줄도 모두 보여 준다
   const drop = job.mode === 'pack';
-  const rows = drop ? job.items.filter(it => !it.gone).map(it => ({order:it.order, code:itemName(it.kind), qty:it.units, bpu:it.bpu,
+  const rows = drop ? job.items.filter(it => !it.gone).map(it => ({order:it.order, name:category(it.kind), code:itemName(it.kind), qty:it.units, bpu:it.bpu,
     packs:it.packs.filter(p => p.units).sort((a, b) => a.ct - b.ct).map(p => ({ct:p.ct, ea:p.units * it.bpu}))})) : null;
   return {buyer:title, orders, collection, po, date:job.date, acc:accOf(), drop, label:`${buyerName.toUpperCase()} 드롭십 ${who(job.label)}`, list:rows, blocks};
 }
@@ -2458,7 +2472,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1210-50';
+const VER = '1210-51';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
