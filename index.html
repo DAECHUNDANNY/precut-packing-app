@@ -1876,12 +1876,12 @@ function preCard() {
   let h = '';
   const have = job.orders.filter(o => srcFor(job.buyer, o));
   const range = o => { const r = job.items.filter(x => x.order === o).flatMap(x => rowsOf(x).flatMap(y => [+y.s, +(y.e || y.s)])); return r.length ? `#${Math.min(...r)}~${Math.max(...r)}` : '입력 없음'; };
+  if (job.moved) h += `<div class="card diff"><b>구좌 순서에 맞춰 번호를 옮겼습니다</b><div>${job.orders.filter(o => job.moved[o]).map(o => `${esc(o)} #${job.moved[o]}~`).join(' · ')}</div><div><small>박스에 이미 번호를 적었다면 고쳐 적으세요</small></div><div class="chips"><button data-q="movedok">확인했습니다</button></div></div>`;
   const diffs = job.items.map((x, i) => ({x, i, d:total(x) - planEA(x)})).filter(r => rowsOf(r.x).length && r.d);
   if (diffs.length) h += `<div class="card diff"><b>계획과 다른 품목 ${diffs.length}개</b> <small>(누르면 이동)</small><div class="chips">${diffs.map(r => `<button data-q="tab" data-i="${r.i}" class="${r.i === tab ? 'on' : ''}">${esc(r.x.order)} ${esc(r.x.name)} <b class="${r.d > 0 ? 'over' : 'short'}">${r.d > 0 ? '+' : ''}${r.d.toLocaleString()}</b></button>`).join('')}</div></div>`;
   if (have.length && !job.preSeen) h += `<div class="card pre"><b>${job.pre ? '미리 적은 패킹을 가져왔습니다' : '구좌별로 미리 적은 패킹이 있습니다'}</b> <small>번호는 구좌 순서대로 이어 붙임</small>
     <div>${job.orders.map(o => `${esc(o)} ${srcFor(job.buyer, o) ? range(o) : '없음'}`).join(' · ')}</div>
     <div class="chips"><button data-q="reimport">${job.pre ? '다시 가져오기' : '가져오기'}</button><button data-q="preseen">확인했습니다</button></div></div>`;
-  if (job.moved) h += `<div class="card diff"><b>구좌 순서에 맞춰 번호를 옮겼습니다</b><div>${job.orders.filter(o => job.moved[o]).map(o => `${esc(o)} #${job.moved[o]}~`).join(' · ')}</div><div><small>박스에 이미 번호를 적었다면 고쳐 적으세요</small></div><div class="chips"><button data-q="movedok">확인했습니다</button></div></div>`;
   return h;
 }
 // 라일리 HEADER: SR 66건 모두 컬러마다 2 EA 를 1YD 가 든 마지막 박스에 같이 담았다 → 남은 HEADER 를 한 번에
@@ -2511,7 +2511,7 @@ async function takeFile(buf, name) {
   return '주간 프리컷 리스트';
 }
 let lastError = '', lastPick = '';
-const VER = '1210-58';
+const VER = '1210-59';
 // 어디까지 진행됐는지 화면에 남긴다 (휴대폰에서 원인을 알 수 있게)
 const diag = () => `<div style="font-size:12px;color:#667;line-height:1.6;margin-top:8px">
   아래 칸을 직접 눌러 파일을 골라 보세요.<br>
